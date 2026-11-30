@@ -214,8 +214,8 @@
   </div>
 
   <script>
-    // ====== 1. 請把這裡換成你原本的 Google Apps Script 網址 ======
-    const GAS_URL = 'https://script.google.com/macros/s/請貼上你的GAS網址/exec';
+    // ====== 1. 已設定正式 Google Apps Script 部署網址 ======
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbyCwRHEJ0trCfAumofkrU3JzG1zI_1R769F4-iOy2eH5k7kzy_zrXJwcZ7iqLDdastt/exec';
     const MQTT_TOPIC = 'stretch_tracker/home_sos_alert_9527/sync';
     const DAILY_GOAL_MINUTES = 60;
 
@@ -408,7 +408,7 @@
         }
 
         if (GAS_URL && !GAS_URL.includes('請貼上你的GAS網址')) {
-          const url = `${GAS_URL}?action=done&label=${encodeURIComponent(label + ' +' + addMin + '分鐘')}`;
+          const url = `${GAS_URL}?action=done&addMin=${encodeURIComponent(addMin)}&totalMinutes=${encodeURIComponent(newMinutes)}&label=${encodeURIComponent(label + ' +' + addMin + '分鐘')}`;
           await fetch(url, { mode: 'no-cors' });
           addLog('☁️ 已同步重置雲端延遲警示計時器');
         }
