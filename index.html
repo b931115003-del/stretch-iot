@@ -341,7 +341,7 @@
       <div class="card">
         <h2 class="card-title">🏃 起身伸展計時打卡</h2>
         <div class="tip-box">
-          ⏰ <strong>按下即開始到數：</strong>時間到響鈴提示(左上角可關)，中途取消採計整分。
+          ⏰ <strong>按下即開始倒數：</strong>時間到響鈴提示，響音可關。
         </div>
 
         <div id="timerBox" class="timer-box">
@@ -642,7 +642,7 @@
         const extra = minutes - 60;
         return {
           numColor: '#db2777',
-          badge: extra > 0 ? `🏆 已達標並超標 +${extra} 分鐘` : '🏆 已達 60 分鐘滿標'
+          badge: extra > 0 ? `🏆 並超標${extra} 分鐘` : '🏆'
         };
       }
       if (minutes >= 40) return { numColor: '#ea580c', badge: '🔥 已加入橘色區段（40分以上）' };
@@ -700,7 +700,7 @@
 
       document.getElementById('progressText').textContent =
         remain === 0
-          ? `100%（🎉 已達成今日 60 分鐘目標！）・${info.badge}`
+          ? `100% 🎉 已達成今日 60 分鐘目標！${info.badge}`
           : `${pct}%（還差 ${remain} 分鐘）・${info.badge}`;
 
       document.getElementById('lastRecord').textContent = state.lastText
