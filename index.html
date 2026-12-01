@@ -29,6 +29,29 @@
     }
     .header-title { font-size: 1.35rem; font-weight: 800; margin: 0 0 4px 0; color: #0f172a; }
     .header-sub { font-size: 0.9rem; color: #64748b; margin: 0; }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .bell-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .bell-btn:active { transform: scale(0.97); }
+    .bell-btn.muted {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
     .status-pill {
       padding: 8px 16px;
       border-radius: 999px;
@@ -225,7 +248,12 @@
         <h1 class="header-title">🧘 久坐起身運動伸展追蹤看板</h1>
         <p class="header-sub">推播頻道：home_sos_alert_9527 ｜ 每日目標：60 分鐘伸展</p>
       </div>
-      <div id="mqttStatus" class="status-pill">連線中...</div>
+      <div class="header-actions">
+        <button id="bellToggleBtn" type="button" class="bell-btn" onclick="toggleSoundEnabled()" title="切換計時結束是否響鈴">
+          🔔 響鈴：開
+        </button>
+        <div id="mqttStatus" class="status-pill">連線中...</div>
+      </div>
     </div>
 
     <div class="grid">
@@ -233,7 +261,7 @@
       <div class="card">
         <h2 class="card-title">🏃 起身伸展計時打卡</h2>
         <div class="tip-box">
-          ⏰ <strong>按下即開始倒數：</strong>選擇固定時間或輸入自訂分鐘數後立刻開始計時，時間到會響鈴提示並自動計入今日累計。
+          ⏰ <strong>按下即開始倒數：</strong>選擇固定時間或輸入自訂分鐘數後立刻開始計時，時間到會響鈴提示並自動計入今日累計；在安靜場所可點右上角鈴鐺切靜音。
         </div>
 
         <div id="timerBox" class="timer-box">
@@ -324,8 +352,40 @@
     let audioCtx = null;
     let pendingChimeAfterWake = false;
     let lastLocalUpdateMs = 0;
+    let soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
+
+    function updateBellButtonUI() {
+      const btn = document.getElementById('bellToggleBtn');
+      if (!btn) return;
+      if (soundEnabled) {
+        btn.textContent = '🔔 響鈴：開';
+        btn.classList.remove('muted');
+      } else {
+        btn.textContent = '🔕 響鈴：靜音';
+        btn.classList.add('muted');
+      }
+    }
+
+    async function toggleSoundEnabled() {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem('stretch_sound_enabled', String(soundEnabled));
+      updateBellButtonUI();
+
+      if (soundEnabled) {
+        await ensureAudioReady();
+        if (activeTimer) {
+          startAudioKeepAlive();
+        }
+        addLog('🔔 已開啟計時結束響鈴');
+      } else {
+        stopAudioKeepAlive();
+        pendingChimeAfterWake = false;
+        addLog('🔕 已切換為靜音模式（時間到不會響鈴）');
+      }
+    }
 
     async function ensureAudioReady() {
+      if (!soundEnabled) return null;
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) return null;
@@ -342,7 +402,7 @@
     }
 
     function pulseKeepAlive() {
-      if (!audioCtx || audioCtx.state !== 'running') return;
+      if (!soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
       try {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -359,8 +419,13 @@
 
     function startAudioKeepAlive() {
       stopAudioKeepAlive();
+      if (!soundEnabled) return;
       pulseKeepAlive();
       keepAliveInterval = setInterval(async () => {
+        if (!soundEnabled) {
+          stopAudioKeepAlive();
+          return;
+        }
         const ctx = await ensureAudioReady();
         if (ctx && ctx.state === 'running') {
           pulseKeepAlive();
@@ -376,6 +441,12 @@
     }
 
     async function playCompletionChime() {
+      if (!soundEnabled) {
+        pendingChimeAfterWake = false;
+        addLog('🔕 靜音模式已開啟，略過結束響鈴');
+        return;
+      }
+
       try {
         const ctx = await ensureAudioReady();
         if (!ctx) {
@@ -419,7 +490,7 @@
     }
 
     document.addEventListener('visibilitychange', async () => {
-      if (!document.hidden && pendingChimeAfterWake) {
+      if (!document.hidden && pendingChimeAfterWake && soundEnabled) {
         await playCompletionChime();
       }
     });
@@ -551,8 +622,12 @@
       if (countdownInterval) clearInterval(countdownInterval);
       pendingChimeAfterWake = false;
 
-      await ensureAudioReady();
-      startAudioKeepAlive();
+      if (soundEnabled) {
+        await ensureAudioReady();
+        startAudioKeepAlive();
+      } else {
+        stopAudioKeepAlive();
+      }
 
       const totalSeconds = minutes * 60;
       const endAtMs = Date.now() + totalSeconds * 1000;
@@ -562,7 +637,7 @@
       document.getElementById('timerBox').classList.add('active');
       document.getElementById('timerLabel').textContent = `⏳ 正在進行：${label}（${minutes} 分鐘）`;
       document.getElementById('timerClock').textContent = formatClock(totalSeconds);
-      addLog(`⏱️ 開始 ${minutes} 分鐘伸展計時（${label}）`);
+      addLog(`⏱️ 開始 ${minutes} 分鐘伸展計時（${label}）${soundEnabled ? '' : '［靜音］'}`);
 
       countdownInterval = setInterval(async () => {
         if (!activeTimer) return;
@@ -580,121 +655,3 @@
           completeStretchTimer(finished.minutes, finished.label);
         } else {
           document.getElementById('timerClock').textContent = formatClock(remainSec);
-        }
-      }, 250);
-    }
-
-    function cancelTimer() {
-      if (countdownInterval) {
-        clearInterval(countdownInterval);
-        countdownInterval = null;
-      }
-      stopAudioKeepAlive();
-      pendingChimeAfterWake = false;
-      if (activeTimer) {
-        addLog(`⏹️ 已取消 ${activeTimer.minutes} 分鐘計時，未計入累計`);
-        activeTimer = null;
-      }
-      document.getElementById('timerBox').classList.remove('active');
-      setTimerButtonsDisabled(false);
-    }
-
-    async function completeStretchTimer(addMin, label) {
-      const state = loadState();
-      const prevMinutes = state.minutes;
-      const newMinutes = state.minutes + addMin;
-      const newSessions = state.sessions + 1;
-      const nowStr = formatTime();
-      const lastText = `最近一次：${label} +${addMin} 分鐘（${nowStr}，累計 ${newMinutes} 分鐘 / ${newSessions} 次）`;
-
-      lastLocalUpdateMs = Date.now();
-      saveState(newMinutes, newSessions, lastText);
-      renderUI();
-      addLog(`🔔 計時完成！已累計 +${addMin} 分鐘，今日共 ${newMinutes}/60 分鐘`);
-
-      [20, 40, 60].forEach(milestone => {
-        if (prevMinutes < milestone && newMinutes >= milestone) {
-          addLog(`🌈 達成 ${milestone} 分鐘里程碑，進度條已切換新色彩！`);
-        }
-      });
-
-      try {
-        if (mqttClient && mqttClient.connected) {
-          mqttClient.publish(MQTT_TOPIC, JSON.stringify({
-            day: getTodayKey(),
-            minutes: newMinutes,
-            sessions: newSessions,
-            lastText: lastText,
-            updatedAt: lastLocalUpdateMs
-          }), { retain: true });
-        }
-
-        if (GAS_URL && !GAS_URL.includes('請貼上你的GAS網址')) {
-          const url = `${GAS_URL}?action=done&addMin=${encodeURIComponent(addMin)}&totalMinutes=${encodeURIComponent(newMinutes)}&label=${encodeURIComponent(label + ' +' + addMin + '分鐘')}`;
-          await fetch(url, { mode: 'no-cors' });
-          addLog('☁️ 已同步重置雲端延遲警示計時器');
-        }
-      } catch (err) {
-        addLog('⚠️ 雲端同步異常：' + err.message);
-      }
-    }
-
-    function resetToday() {
-      if (!confirm('確定要將今日累計分鐘數歸零嗎？')) return;
-      lastLocalUpdateMs = Date.now();
-      saveState(0, 0, '');
-      renderUI();
-      addLog('🔄 今日伸展分鐘數已手動歸零');
-
-      if (mqttClient && mqttClient.connected) {
-        mqttClient.publish(MQTT_TOPIC, JSON.stringify({
-          day: getTodayKey(),
-          minutes: 0,
-          sessions: 0,
-          lastText: '',
-          updatedAt: lastLocalUpdateMs
-        }), { retain: true });
-      }
-    }
-
-    function initMqtt() {
-      const statusEl = document.getElementById('mqttStatus');
-      mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
-
-      mqttClient.on('connect', () => {
-        statusEl.textContent = '已連線至即時看板';
-        statusEl.classList.remove('offline');
-        addLog('🌐 MQTT 伸展看板頻道已連線');
-        mqttClient.subscribe(MQTT_TOPIC);
-      });
-
-      mqttClient.on('message', (topic, message) => {
-        try {
-          const data = JSON.parse(message.toString());
-          if (data.day === getTodayKey() && typeof data.minutes === 'number') {
-            if (typeof data.updatedAt === 'number' && data.updatedAt < lastLocalUpdateMs) {
-              return;
-            }
-            const current = loadState();
-            if (data.minutes < current.minutes && (Date.now() - lastLocalUpdateMs) < 10000) {
-              return;
-            }
-            saveState(data.minutes, data.sessions || 0, data.lastText || '');
-            renderUI();
-          }
-        } catch (e) {}
-      });
-
-      mqttClient.on('offline', () => {
-        statusEl.textContent = '看板離線中';
-        statusEl.classList.add('offline');
-      });
-    }
-
-    // 初始化
-    addLog('✅ 運動伸展計時看板已啟動');
-    renderUI();
-    initMqtt();
-  </script>
-</body>
-</html>
