@@ -642,13 +642,13 @@
         const extra = minutes - 60;
         return {
           numColor: '#db2777',
-          badge: extra > 0 ? `🏆 並超標${extra} 分鐘` : '🏆'
+          badge: extra > 0 ? `，並超越${extra}分鐘` : ''
         };
       }
-      if (minutes >= 40) return { numColor: '#ea580c', badge: '🔥 已加入橘色區段（40分以上）' };
-      if (minutes >= 30) return { numColor: '#2563eb', badge: '💪 已達半程 30 分鐘加油中' };
-      if (minutes >= 20) return { numColor: '#2563eb', badge: '💧 已加入藍色區段（20分以上）' };
-      return { numColor: '#16a34a', badge: '🌱 綠色暖身區段（0～20分）' };
+      if (minutes >= 40) return { numColor: '#ea580c', badge: '・🔥 已加入橘色區段（40分以上）' };
+      if (minutes >= 30) return { numColor: '#2563eb', badge: '・💪 已達半程 30 分鐘加油中' };
+      if (minutes >= 20) return { numColor: '#2563eb', badge: '・💧 已加入藍色區段（20分以上）' };
+      return { numColor: '#16a34a', badge: '・🌱 綠色暖身區段（0～20分）' };
     }
 
     function updateSegmentsBar(minutes) {
@@ -677,7 +677,7 @@
       if (minutes >= 60) {
         banner.classList.add('goal');
         badgeEl.textContent = '🎊🏆🎉';
-        titleEl.textContent = '恭喜達標';
+        titleEl.textContent = '你很棒 繼續加油唷';
       } else if (minutes >= 30) {
         banner.classList.add('midway');
         badgeEl.textContent = '👏💪';
@@ -700,8 +700,8 @@
 
       document.getElementById('progressText').textContent =
         remain === 0
-          ? `100% 🎉 已達成今日 60 分鐘目標！${info.badge}`
-          : `${pct}%（還差 ${remain} 分鐘）・${info.badge}`;
+          ? `100%已達標${info.badge}`
+          : `${pct}%（還差 ${remain} 分鐘）${info.badge}`;
 
       document.getElementById('lastRecord').textContent = state.lastText
         ? state.lastText
