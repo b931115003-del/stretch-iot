@@ -418,6 +418,15 @@
     let lastLocalUpdateMs = 0;
     let soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
 
+    async function notifyGasAction(queryStr) {
+      if (!GAS_URL || GAS_URL.includes('請貼上你的GAS網址')) return;
+      try {
+        await fetch(`${GAS_URL}?${queryStr}`, { mode: 'no-cors' });
+      } catch (err) {
+        addLog('⚠️ 雲端狀態同步異常：' + err.message);
+      }
+    }
+
     function updateBellButtonUI() {
       const btn = document.getElementById('bellToggleBtn');
       if (!btn) return;
@@ -744,7 +753,9 @@
       document.getElementById('timerBox').classList.add('active');
       document.getElementById('timerLabel').textContent = `⏳ 正在進行：${label}（${minutes} 分鐘）`;
       document.getElementById('timerClock').textContent = formatClock(totalSeconds);
-      addLog(`⏱️ 開始 ${minutes} 分鐘伸展計時（${label}）${soundEnabled ? '' : '［靜音］'}`);
+      addLog(`⏱️ 開始 ${minutes} 分鐘伸展計時（${label}），計時期間暫停推播${soundEnabled ? '' : '［靜音］'}`);
+
+      notifyGasAction('action=start');
 
       countdownInterval = setInterval(() => {
         if (!activeTimer) return;
@@ -788,6 +799,7 @@
         completeStretchTimer(completedWholeMins, `${current.label}（中途結算）`, { partial: true });
       } else {
         addLog(`⏹️ 已取消 ${current.minutes} 分鐘計時（未滿 1 分鐘，未計入累計）`);
+        notifyGasAction('action=cancel_no_credit');
       }
     }
 
