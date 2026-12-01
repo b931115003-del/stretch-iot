@@ -6,7 +6,10 @@
   <title>久坐起身運動伸展追蹤看板</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
     body {
       margin: 0;
       padding: 24px 16px;
@@ -14,7 +17,6 @@
       color: #1e293b;
       min-height: 100vh;
       overflow-x: hidden;
-      transition: background 0.3s ease;
     }
     body.screen-flash {
       animation: screenPulse 0.65s ease-in-out 4;
@@ -23,7 +25,10 @@
       0%, 100% { background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%); }
       50% { background: linear-gradient(135deg, #bbf7d0 0%, #a7f3d0 100%); }
     }
-    .container { max-width: 960px; margin: 0 auto; }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
     .header-card {
       background: #ffffff;
       border-radius: 18px;
@@ -36,8 +41,17 @@
       gap: 12px;
       margin-bottom: 20px;
     }
-    .header-title { font-size: 1.35rem; font-weight: 800; margin: 0 0 4px 0; color: #0f172a; }
-    .header-sub { font-size: 0.9rem; color: #64748b; margin: 0; }
+    .header-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin: 0 0 4px 0;
+      color: #0f172a;
+    }
+    .header-sub {
+      font-size: 0.9rem;
+      color: #64748b;
+      margin: 0;
+    }
     .header-actions {
       display: flex;
       align-items: center;
@@ -75,7 +89,10 @@
       background: #dcfce7;
       color: #15803d;
     }
-    .status-pill.offline { background: #fee2e2; color: #b91c1c; }
+    .status-pill.offline {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
@@ -87,7 +104,6 @@
       padding: 24px;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
       border: 2px solid transparent;
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
     .card.card-flash {
       animation: cardFlash 0.6s ease-in-out 5;
@@ -102,7 +118,11 @@
         box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.25), 0 12px 28px rgba(22, 163, 74, 0.22);
       }
     }
-    .card-title { font-size: 1.2rem; font-weight: 800; margin: 0 0 16px 0; }
+    .card-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      margin: 0 0 16px 0;
+    }
     .tip-box {
       background: #fefce8;
       border: 1px solid #fef08a;
@@ -122,9 +142,22 @@
       margin-bottom: 16px;
       display: none;
     }
-    .timer-box.active { display: block; }
-    .timer-label { font-size: 0.9rem; font-weight: 700; color: #0e7490; margin-bottom: 4px; }
-    .timer-clock { font-size: 2.2rem; font-weight: 900; color: #0f172a; letter-spacing: 2px; margin-bottom: 10px; }
+    .timer-box.active {
+      display: block;
+    }
+    .timer-label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #0e7490;
+      margin-bottom: 4px;
+    }
+    .timer-clock {
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: #0f172a;
+      letter-spacing: 2px;
+      margin-bottom: 10px;
+    }
     .btn-cancel {
       background: #f1f5f9;
       color: #334155;
@@ -143,12 +176,9 @@
       padding: 16px;
       text-align: center;
       margin-bottom: 16px;
-      animation: donePop 0.35s ease-out;
     }
-    .done-alert-box.show { display: block; }
-    @keyframes donePop {
-      0% { transform: scale(0.95); opacity: 0.5; }
-      100% { transform: scale(1); opacity: 1; }
+    .done-alert-box.show {
+      display: block;
     }
     .done-alert-title {
       font-size: 1.15rem;
@@ -229,7 +259,10 @@
       cursor: pointer;
       white-space: nowrap;
     }
-    .btn-custom:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-custom:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     .btn {
       width: 100%;
       border: none;
@@ -241,7 +274,10 @@
       cursor: pointer;
       margin-bottom: 12px;
     }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     .btn-1min { background: #16a34a; }
     .btn-5min { background: #0d9488; }
     .btn-10min { background: #0284c7; }
@@ -256,7 +292,10 @@
       margin-bottom: 10px;
       font-weight: 700;
     }
-    .progress-big { font-size: 1.35rem; color: #16a34a; }
+    .progress-big {
+      font-size: 1.35rem;
+      color: #16a34a;
+    }
     .progress-track {
       width: 100%;
       height: 22px;
@@ -335,8 +374,15 @@
       padding: 14px 16px;
       margin-bottom: 16px;
     }
-    .guard-title { font-weight: 800; color: #166534; margin-bottom: 4px; }
-    .guard-sub { font-size: 0.88rem; color: #15803d; }
+    .guard-title {
+      font-weight: 800;
+      color: #166534;
+      margin-bottom: 4px;
+    }
+    .guard-sub {
+      font-size: 0.88rem;
+      color: #15803d;
+    }
     .log-box {
       background: #0f172a;
       color: #e2e8f0;
@@ -485,12 +531,46 @@
     let activeTimer = null;
     let audioCtx = null;
     let lastLocalUpdateMs = 0;
-    let soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
+    let soundEnabled = true;
+
+    try {
+      soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
+    } catch (e) {}
+
+    function pad2(n) {
+      return n < 10 ? '0' + n : String(n);
+    }
+
+    function getTodayKey() {
+      const now = new Date();
+      return now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+    }
+
+    function formatTime(dateObj) {
+      const d = dateObj || new Date();
+      return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+    }
+
+    function formatClock(totalSeconds) {
+      const safeSec = totalSeconds > 0 ? totalSeconds : 0;
+      const mins = Math.floor(safeSec / 60);
+      const secs = safeSec % 60;
+      return pad2(mins) + ':' + pad2(secs);
+    }
+
+    function addLog(text) {
+      const box = document.getElementById('logBox');
+      if (!box) return;
+      const line = document.createElement('div');
+      line.textContent = '[' + formatTime() + '] ' + text;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
 
     async function notifyGasAction(queryStr) {
-      if (!GAS_URL || GAS_URL.includes('請貼上你的GAS網址')) return;
+      if (!GAS_URL || GAS_URL.indexOf('請貼上你的GAS網址') !== -1) return;
       try {
-        await fetch(`${GAS_URL}?${queryStr}`, { mode: 'no-cors' });
+        await fetch(GAS_URL + '?' + queryStr, { mode: 'no-cors' });
       } catch (err) {
         addLog('⚠️ 雲端狀態同步異常：' + err.message);
       }
@@ -508,17 +588,16 @@
 
     function startTitleBlink(doneMins) {
       stopTitleBlink();
-      const alertTitle = `✅ 伸展完成 (+${doneMins}分)！`;
+      const alertTitle = '✅ 伸展完成 (+' + doneMins + '分)！';
       let showAlert = true;
       document.title = alertTitle;
-      titleBlinkInterval = setInterval(() => {
-        document.title = showAlert ? alertTitle : `⏰ 請查看看板｜${BASE_PAGE_TITLE}`;
+      titleBlinkInterval = setInterval(function () {
+        document.title = showAlert ? alertTitle : ('⏰ 請查看看板｜' + BASE_PAGE_TITLE);
         showAlert = !showAlert;
       }, 900);
     }
 
     function triggerVisualCompletionAlert(addMin, label) {
-      // 1. 畫面與卡片綠色脈衝閃爍
       document.body.classList.remove('screen-flash');
       const timerCard = document.getElementById('timerCard');
       const progressCard = document.getElementById('progressCard');
@@ -530,21 +609,19 @@
       if (timerCard) timerCard.classList.add('card-flash');
       if (progressCard) progressCard.classList.add('card-flash');
 
-      // 2. 顯示完成提示框（停留 8 秒或手動點「知道了」關閉）
       if (doneAlertTimeout) clearTimeout(doneAlertTimeout);
       const alertBox = document.getElementById('doneAlertBox');
       const alertTitle = document.getElementById('doneAlertTitle');
       const alertSub = document.getElementById('doneAlertSub');
       if (alertBox && alertTitle && alertSub) {
-        alertTitle.textContent = `✅ ${label} 完成！`;
-        alertSub.textContent = `本次已累計 +${addMin} 分鐘`;
+        alertTitle.textContent = '✅ ' + label + ' 完成！';
+        alertSub.textContent = '本次已累計 +' + addMin + ' 分鐘';
         alertBox.classList.add('show');
-        doneAlertTimeout = setTimeout(() => {
+        doneAlertTimeout = setTimeout(function () {
           dismissCompletionAlert();
         }, 8000);
       }
 
-      // 3. 瀏覽器分頁標題閃爍提醒
       startTitleBlink(addMin);
     }
 
@@ -563,7 +640,7 @@
       stopTitleBlink();
     }
 
-    document.addEventListener('visibilitychange', () => {
+    document.addEventListener('visibilitychange', function () {
       if (!document.hidden && titleBlinkInterval) {
         setTimeout(stopTitleBlink, 1800);
       }
@@ -584,25 +661,21 @@
     function resetAndUnlockAudio() {
       if (!soundEnabled) return null;
       try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return null;
-
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
         if (audioCtx) {
           try { audioCtx.close(); } catch (e) {}
           audioCtx = null;
         }
-
-        audioCtx = new AudioContextClass();
+        audioCtx = new AudioCtx();
         if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
           audioCtx.resume();
         }
-
         const buffer = audioCtx.createBuffer(1, 1, 22050);
         const source = audioCtx.createBufferSource();
         source.buffer = buffer;
         source.connect(audioCtx.destination);
         source.start(0);
-
         return audioCtx;
       } catch (e) {
         return null;
@@ -616,7 +689,6 @@
           audioCtx.resume();
         }
         if (audioCtx.state !== 'running') return;
-
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         const now = audioCtx.currentTime;
@@ -635,7 +707,7 @@
       if (!soundEnabled) return;
       resetAndUnlockAudio();
       pulseKeepAlive();
-      keepAliveInterval = setInterval(() => {
+      keepAliveInterval = setInterval(function () {
         if (!soundEnabled) {
           stopAudioKeepAlive();
           return;
@@ -653,7 +725,9 @@
 
     function toggleSoundEnabled() {
       soundEnabled = !soundEnabled;
-      localStorage.setItem('stretch_sound_enabled', String(soundEnabled));
+      try {
+        localStorage.setItem('stretch_sound_enabled', String(soundEnabled));
+      } catch (e) {}
       updateBellButtonUI();
       if (soundEnabled) {
         if (activeTimer) {
@@ -674,17 +748,16 @@
         return;
       }
       try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        if (!audioCtx) audioCtx = new AudioContextClass();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
         if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
           audioCtx.resume();
         }
-
         const ctx = audioCtx;
         const notes = [523.25, 659.25, 783.99, 1046.5];
         const baseTime = ctx.currentTime + 0.05;
-        notes.forEach((freq, idx) => {
+        notes.forEach(function (freq, idx) {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           const startTime = baseTime + idx * 0.2;
@@ -708,83 +781,50 @@
       layer.innerHTML = '';
 
       const colors = ['#22c55e', '#0ea5e9', '#f59e0b', '#ec4899', '#8b5cf6', '#ef4444', '#14b8a6'];
-      const count = 65;
-
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < 65; i++) {
         const piece = document.createElement('div');
         piece.className = 'confetti-piece';
-        const leftPct = Math.random() * 100;
-        const duration = 2.4 + Math.random() * 2.2;
-        const delay = Math.random() * 0.8;
-        const sizeW = 7 + Math.random() * 7;
-        const sizeH = 10 + Math.random() * 10;
-
-        piece.style.left = leftPct + '%';
-        piece.style.width = sizeW + 'px';
-        piece.style.height = sizeH + 'px';
+        piece.style.left = (Math.random() * 100) + '%';
+        piece.style.width = (7 + Math.random() * 7) + 'px';
+        piece.style.height = (10 + Math.random() * 10) + 'px';
         piece.style.backgroundColor = colors[i % colors.length];
-        piece.style.animationDuration = duration + 's';
-        piece.style.animationDelay = delay + 's';
-
+        piece.style.animationDuration = (2.4 + Math.random() * 2.2) + 's';
+        piece.style.animationDelay = (Math.random() * 0.8) + 's';
         layer.appendChild(piece);
       }
 
-      setTimeout(() => {
+      setTimeout(function () {
         layer.innerHTML = '';
       }, 5500);
     }
 
-    function getTodayKey() {
-      const now = new Date();
-      return now.getFullYear() + '-' +
-        String(now.getMonth() + 1).padStart(2, '0') + '-' +
-        String(now.getDate()).padStart(2, '0');
-    }
-
-    function formatTime(dateObj = new Date()) {
-      return [
-        String(dateObj.getHours()).padStart(2, '0'),
-        String(dateObj.getMinutes()).padStart(2, '0'),
-        String(dateObj.getSeconds()).padStart(2, '0')
-      ].join(':');
-    }
-
-    function formatClock(totalSeconds) {
-      const safeSec = Math.max(0, totalSeconds);
-      const mins = Math.floor(safeSec / 60);
-      const secs = safeSec % 60;
-      return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-    }
-
-    function addLog(text) {
-      const box = document.getElementById('logBox');
-      const line = document.createElement('div');
-      line.textContent = `[${formatTime()}] ${text}`;
-      box.appendChild(line);
-      box.scrollTop = box.scrollHeight;
-    }
-
     function loadState() {
       const today = getTodayKey();
-      const savedDay = localStorage.getItem('stretch_day');
-      if (savedDay !== today) {
-        localStorage.setItem('stretch_day', today);
-        localStorage.setItem('stretch_minutes', '0');
-        localStorage.setItem('stretch_sessions', '0');
-        localStorage.setItem('stretch_last_text', '');
-      }
-      return {
-        minutes: parseInt(localStorage.getItem('stretch_minutes') || '0', 10),
-        sessions: parseInt(localStorage.getItem('stretch_sessions') || '0', 10),
-        lastText: localStorage.getItem('stretch_last_text') || ''
-      };
+      let mins = 0;
+      let sess = 0;
+      let lastTxt = '';
+      try {
+        const savedDay = localStorage.getItem('stretch_day');
+        if (savedDay !== today) {
+          localStorage.setItem('stretch_day', today);
+          localStorage.setItem('stretch_minutes', '0');
+          localStorage.setItem('stretch_sessions', '0');
+          localStorage.setItem('stretch_last_text', '');
+        }
+        mins = parseInt(localStorage.getItem('stretch_minutes') || '0', 10) || 0;
+        sess = parseInt(localStorage.getItem('stretch_sessions') || '0', 10) || 0;
+        lastTxt = localStorage.getItem('stretch_last_text') || '';
+      } catch (e) {}
+      return { minutes: mins, sessions: sess, lastText: lastTxt };
     }
 
     function saveState(minutes, sessions, lastText) {
-      localStorage.setItem('stretch_day', getTodayKey());
-      localStorage.setItem('stretch_minutes', String(minutes));
-      localStorage.setItem('stretch_sessions', String(sessions));
-      localStorage.setItem('stretch_last_text', lastText);
+      try {
+        localStorage.setItem('stretch_day', getTodayKey());
+        localStorage.setItem('stretch_minutes', String(minutes));
+        localStorage.setItem('stretch_sessions', String(sessions));
+        localStorage.setItem('stretch_last_text', lastText);
+      } catch (e) {}
     }
 
     function getMilestoneBadge(minutes) {
@@ -792,7 +832,7 @@
         const extra = minutes - 60;
         return {
           numColor: '#db2777',
-          badge: extra > 0 ? `，並超越${extra}分鐘` : ''
+          badge: extra > 0 ? ('，並超越' + extra + '分鐘') : ''
         };
       }
       if (minutes >= 40) return { numColor: '#ea580c', badge: '・🔥 已加入橘色區段（40分以上）' };
@@ -803,7 +843,6 @@
 
     function updateSegmentsBar(minutes) {
       const baseTotal = Math.max(DAILY_GOAL_MINUTES, minutes);
-
       const greenMin = Math.max(0, Math.min(minutes, 20));
       const blueMin = Math.max(0, Math.min(minutes, 40) - 20);
       const orangeMin = Math.max(0, Math.min(minutes, 60) - 40);
@@ -819,6 +858,7 @@
       const banner = document.getElementById('celebrationBanner');
       const badgeEl = document.getElementById('celebrationBadge');
       const titleEl = document.getElementById('celebrationTitle');
+      if (!banner || !badgeEl || !titleEl) return;
 
       banner.className = 'celebration-banner';
       badgeEl.textContent = '';
@@ -842,24 +882,29 @@
       const info = getMilestoneBadge(state.minutes);
 
       const numEl = document.getElementById('todayMinutes');
-      numEl.textContent = state.minutes;
-      numEl.style.color = info.numColor;
+      if (numEl) {
+        numEl.textContent = state.minutes;
+        numEl.style.color = info.numColor;
+      }
 
       updateSegmentsBar(state.minutes);
       renderCelebrationBanner(state.minutes);
 
-      document.getElementById('progressText').textContent =
-        remain === 0
-          ? `100%已達標${info.badge}`
-          : `${pct}%（還差 ${remain} 分鐘）${info.badge}`;
+      const progEl = document.getElementById('progressText');
+      if (progEl) {
+        progEl.textContent = remain === 0
+          ? ('100%已達標' + info.badge)
+          : (pct + '%（還差 ' + remain + ' 分鐘）' + info.badge);
+      }
 
-      document.getElementById('lastRecord').textContent = state.lastText
-        ? state.lastText
-        : '尚未有今日伸展紀錄，點擊左側按鈕開始計時';
+      const recEl = document.getElementById('lastRecord');
+      if (recEl) {
+        recEl.textContent = state.lastText ? state.lastText : '尚未有今日伸展紀錄，點擊左側按鈕開始計時';
+      }
     }
 
     function setTimerButtonsDisabled(disabled) {
-      ['btn1', 'btn5', 'btn10', 'btn15', 'btn30', 'btn60', 'customMinutes', 'btnCustom', 'btnReset'].forEach(id => {
+      ['btn1', 'btn5', 'btn10', 'btn15', 'btn30', 'btn60', 'customMinutes', 'btnCustom', 'btnReset'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.disabled = disabled;
       });
@@ -874,7 +919,7 @@
         return;
       }
       inputEl.blur();
-      startStretchTimer(mins, `自訂運動 ${mins} 分鐘`);
+      startStretchTimer(mins, '自訂運動 ' + mins + ' 分鐘');
     }
 
     function startStretchTimer(minutes, label) {
@@ -890,18 +935,18 @@
       const totalSeconds = minutes * 60;
       const startedAtMs = Date.now();
       const endAtMs = startedAtMs + totalSeconds * 1000;
-      activeTimer = { minutes, label, startedAtMs, endAtMs };
+      activeTimer = { minutes: minutes, label: label, startedAtMs: startedAtMs, endAtMs: endAtMs };
 
       setTimerButtonsDisabled(true);
       document.getElementById('timerBox').classList.add('active');
-      document.getElementById('timerLabel').textContent = `⏳ 正在進行：${label}（${minutes} 分鐘）`;
+      document.getElementById('timerLabel').textContent = '⏳ 正在進行：' + label + '（' + minutes + ' 分鐘）';
       document.getElementById('timerClock').textContent = formatClock(totalSeconds);
-      document.title = `(${formatClock(totalSeconds)}) ${label}`;
-      addLog(`⏱️ 開始 ${minutes} 分鐘伸展計時（${label}），計時期間暫停推播${soundEnabled ? '' : '［靜音］'}`);
+      document.title = '(' + formatClock(totalSeconds) + ') ' + label;
+      addLog('⏱️ 開始 ' + minutes + ' 分鐘伸展計時（' + label + '），計時期間暫停推播' + (soundEnabled ? '' : '［靜音］'));
 
       notifyGasAction('action=start');
 
-      countdownInterval = setInterval(() => {
+      countdownInterval = setInterval(function () {
         if (!activeTimer) return;
         const remainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
 
@@ -919,7 +964,7 @@
         } else {
           const clockStr = formatClock(remainSec);
           document.getElementById('timerClock').textContent = clockStr;
-          document.title = `(${clockStr}) ${activeTimer.label}`;
+          document.title = '(' + clockStr + ') ' + activeTimer.label;
         }
       }, 250);
     }
@@ -943,44 +988,45 @@
       const completedWholeMins = Math.min(current.minutes, Math.floor(elapsedSec / 60));
 
       if (completedWholeMins >= 1) {
-        addLog(`✂️ 中途結束計時（已進行 ${Math.floor(elapsedSec / 60)} 分 ${elapsedSec % 60} 秒），保留已滿整分的 ${completedWholeMins} 分鐘`);
-        completeStretchTimer(completedWholeMins, `${current.label}（中途結算）`, { partial: true });
+        addLog('✂️ 中途結束計時（已進行 ' + Math.floor(elapsedSec / 60) + ' 分 ' + (elapsedSec % 60) + ' 秒），保留已滿整分的 ' + completedWholeMins + ' 分鐘');
+        completeStretchTimer(completedWholeMins, current.label + '（中途結算）', { partial: true });
       } else {
-        addLog(`⏹️ 已取消 ${current.minutes} 分鐘計時（未滿 1 分鐘，未計入累計）`);
+        addLog('⏹️ 已取消 ' + current.minutes + ' 分鐘計時（未滿 1 分鐘，未計入累計）');
         notifyGasAction('action=cancel_no_credit');
       }
     }
 
-    async function completeStretchTimer(addMin, label, options = { partial: false }) {
+    async function completeStretchTimer(addMin, label, options) {
+      const opts = options || { partial: false };
       const state = loadState();
       const prevMinutes = state.minutes;
       const newMinutes = state.minutes + addMin;
       const newSessions = state.sessions + 1;
       const nowStr = formatTime();
-      const lastText = `最近一次：${label} +${addMin} 分鐘（${nowStr}，累計 ${newMinutes} 分鐘 / ${newSessions} 次）`;
+      const lastText = '最近一次：' + label + ' +' + addMin + ' 分鐘（' + nowStr + '，累計 ' + newMinutes + ' 分鐘 / ' + newSessions + ' 次）';
 
       lastLocalUpdateMs = Date.now();
       saveState(newMinutes, newSessions, lastText);
       renderUI();
 
-      if (options.partial) {
-        addLog(`📌 中途結算完成！已累計 +${addMin} 分鐘，今日共 ${newMinutes}/60 分鐘`);
+      if (opts.partial) {
+        addLog('📌 中途結算完成！已累計 +' + addMin + ' 分鐘，今日共 ' + newMinutes + '/60 分鐘');
       } else {
-        addLog(`✨ 計時完成！已累計 +${addMin} 分鐘，今日共 ${newMinutes}/60 分鐘`);
+        addLog('✨ 計時完成！已累計 +' + addMin + ' 分鐘，今日共 ' + newMinutes + '/60 分鐘');
       }
 
       if (prevMinutes < 30 && newMinutes >= 30) {
-        addLog(`👏 達成 30 分鐘半程里程碑！祝賀並加油，還差 ${Math.max(0, 60 - newMinutes)} 分鐘達標！`);
+        addLog('👏 達成 30 分鐘半程里程碑！祝賀並加油，還差 ' + Math.max(0, 60 - newMinutes) + ' 分鐘達標！');
       }
 
       if (prevMinutes < 60 && newMinutes >= 60) {
         launchConfetti();
-        addLog(`🎉 達成 60 分鐘滿標慶祝！已施放彩色紙花並顯示達標卡片！`);
+        addLog('🎉 達成 60 分鐘滿標慶祝！已施放彩色紙花並顯示達標卡片！');
       }
 
-      [20, 40].forEach(milestone => {
+      [20, 40].forEach(function (milestone) {
         if (prevMinutes < milestone && newMinutes >= milestone) {
-          addLog(`🌈 達成 ${milestone} 分鐘里程碑，新增分段色塊！`);
+          addLog('🌈 達成 ' + milestone + ' 分鐘里程碑，新增分段色塊！');
         }
       });
 
@@ -995,8 +1041,10 @@
           }), { retain: true });
         }
 
-        if (GAS_URL && !GAS_URL.includes('請貼上你的GAS網址')) {
-          const url = `${GAS_URL}?action=done&addMin=${encodeURIComponent(addMin)}&totalMinutes=${encodeURIComponent(newMinutes)}&label=${encodeURIComponent(label + ' +' + addMin + '分鐘')}`;
+        if (GAS_URL && GAS_URL.indexOf('請貼上你的GAS網址') === -1) {
+          const url = GAS_URL + '?action=done&addMin=' + encodeURIComponent(addMin) +
+            '&totalMinutes=' + encodeURIComponent(newMinutes) +
+            '&label=' + encodeURIComponent(label + ' +' + addMin + '分鐘');
           await fetch(url, { mode: 'no-cors' });
           addLog('☁️ 已同步重置雲端延遲警示計時器');
         }
@@ -1026,32 +1074,45 @@
 
     function initMqtt() {
       const statusEl = document.getElementById('mqttStatus');
-      mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+      if (typeof mqtt === 'undefined') {
+        if (statusEl) {
+          statusEl.textContent = '離線／無 MQTT';
+          statusEl.classList.add('offline');
+        }
+        return;
+      }
+      try {
+        mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
 
-      mqttClient.on('connect', () => {
-        statusEl.textContent = '已連線至即時看板';
-        statusEl.classList.remove('offline');
-        addLog('🌐 MQTT 伸展看板頻道已連線');
-        mqttClient.subscribe(MQTT_TOPIC);
-      });
-
-      mqttClient.on('message', (topic, message) => {
-        try {
-          const data = JSON.parse(message.toString());
-          if (data.day === getTodayKey() && typeof data.minutes === 'number') {
-            if (typeof data.updatedAt === 'number' && data.updatedAt < lastLocalUpdateMs) return;
-            const current = loadState();
-            if (data.minutes < current.minutes && (Date.now() - lastLocalUpdateMs) < 10000) return;
-            saveState(data.minutes, data.sessions || 0, data.lastText || '');
-            renderUI();
+        mqttClient.on('connect', function () {
+          if (statusEl) {
+            statusEl.textContent = '已連線至即時看板';
+            statusEl.classList.remove('offline');
           }
-        } catch (e) {}
-      });
+          addLog('🌐 MQTT 伸展看板頻道已連線');
+          mqttClient.subscribe(MQTT_TOPIC);
+        });
 
-      mqttClient.on('offline', () => {
-        statusEl.textContent = '看板離線中';
-        statusEl.classList.add('offline');
-      });
+        mqttClient.on('message', function (topic, message) {
+          try {
+            const data = JSON.parse(message.toString());
+            if (data.day === getTodayKey() && typeof data.minutes === 'number') {
+              if (typeof data.updatedAt === 'number' && data.updatedAt < lastLocalUpdateMs) return;
+              const current = loadState();
+              if (data.minutes < current.minutes && (Date.now() - lastLocalUpdateMs) < 10000) return;
+              saveState(data.minutes, data.sessions || 0, data.lastText || '');
+              renderUI();
+            }
+          } catch (e) {}
+        });
+
+        mqttClient.on('offline', function () {
+          if (statusEl) {
+            statusEl.textContent = '看板離線中';
+            statusEl.classList.add('offline');
+          }
+        });
+      } catch (e) {}
     }
 
     updateBellButtonUI();
