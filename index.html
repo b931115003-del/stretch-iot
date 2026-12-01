@@ -44,9 +44,7 @@
       font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.15s ease;
     }
-    .bell-btn:active { transform: scale(0.97); }
     .bell-btn.muted {
       background: #fef3c7;
       border-color: #f59e0b;
@@ -164,9 +162,7 @@
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
-      transition: transform 0.08s ease, opacity 0.2s ease;
     }
-    .btn-custom:active { transform: scale(0.98); }
     .btn-custom:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn {
       width: 100%;
@@ -178,9 +174,7 @@
       color: #ffffff;
       cursor: pointer;
       margin-bottom: 12px;
-      transition: transform 0.08s ease, opacity 0.2s ease;
     }
-    .btn:active { transform: scale(0.98); }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-1min { background: #16a34a; }
     .btn-5min { background: #0d9488; }
@@ -195,7 +189,7 @@
       margin-bottom: 10px;
       font-weight: 700;
     }
-    .progress-big { font-size: 1.35rem; color: #16a34a; transition: color 0.3s ease; }
+    .progress-big { font-size: 1.35rem; color: #16a34a; }
     .progress-track {
       width: 100%;
       height: 22px;
@@ -209,7 +203,6 @@
       width: 0%;
       background: linear-gradient(90deg, #22c55e, #0d9488);
       border-radius: 999px;
-      transition: width 0.35s ease, background 0.35s ease;
     }
     .progress-text {
       text-align: center;
@@ -249,7 +242,7 @@
         <p class="header-sub">推播頻道：home_sos_alert_9527 ｜ 每日目標：60 分鐘伸展</p>
       </div>
       <div class="header-actions">
-        <button id="bellToggleBtn" type="button" class="bell-btn" onclick="toggleSoundEnabled()" title="切換計時結束是否響鈴">
+        <button id="bellToggleBtn" type="button" class="bell-btn" onclick="toggleSoundEnabled()">
           🔔 響鈴：開
         </button>
         <div id="mqttStatus" class="status-pill">連線中...</div>
@@ -257,7 +250,6 @@
     </div>
 
     <div class="grid">
-      <!-- 左側打卡與計時區 -->
       <div class="card">
         <h2 class="card-title">🏃 起身伸展計時打卡</h2>
         <div class="tip-box">
@@ -267,29 +259,15 @@
         <div id="timerBox" class="timer-box">
           <div id="timerLabel" class="timer-label">伸展計時中...</div>
           <div id="timerClock" class="timer-clock">01:00</div>
-          <button class="btn-cancel" onclick="cancelTimer()">取消本次計時</button>
+          <button type="button" class="btn-cancel" onclick="cancelTimer()">取消本次計時</button>
         </div>
 
         <div class="preset-grid">
-          <button id="btn1" class="btn btn-1min" onclick="startStretchTimer(1, '肩頸／眼部輕伸展')">
-            ⏱️ +1 分鐘
-          </button>
-
-          <button id="btn5" class="btn btn-5min" onclick="startStretchTimer(5, '全身起身伸展')">
-            🔥 +5 分鐘
-          </button>
-
-          <button id="btn10" class="btn btn-10min" onclick="startStretchTimer(10, '快走／伸展 10 分鐘')">
-            🚶 +10 分鐘
-          </button>
-
-          <button id="btn30" class="btn btn-30min" onclick="startStretchTimer(30, '中段運動 30 分鐘')">
-            💪 +30 分鐘
-          </button>
-
-          <button id="btn60" class="btn btn-60min btn-full" onclick="startStretchTimer(60, '完整運動 60 分鐘')">
-            🏆 +60 分鐘（完整 1 小時計時）
-          </button>
+          <button id="btn1" type="button" class="btn btn-1min" onclick="startStretchTimer(1, '肩頸／眼部輕伸展')">⏱️ +1 分鐘</button>
+          <button id="btn5" type="button" class="btn btn-5min" onclick="startStretchTimer(5, '全身起身伸展')">🔥 +5 分鐘</button>
+          <button id="btn10" type="button" class="btn btn-10min" onclick="startStretchTimer(10, '快走／伸展 10 分鐘')">🚶 +10 分鐘</button>
+          <button id="btn30" type="button" class="btn btn-30min" onclick="startStretchTimer(30, '中段運動 30 分鐘')">💪 +30 分鐘</button>
+          <button id="btn60" type="button" class="btn btn-60min btn-full" onclick="startStretchTimer(60, '完整運動 60 分鐘')">🏆 +60 分鐘（完整 1 小時計時）</button>
         </div>
 
         <div class="custom-box">
@@ -305,36 +283,27 @@
               placeholder="輸入分鐘數，例如 15"
               onkeydown="if(event.key==='Enter') startCustomTimer()"
             />
-            <button id="btnCustom" type="button" class="btn-custom" onclick="startCustomTimer()">
-              ▶ 開始計時
-            </button>
+            <button id="btnCustom" type="button" class="btn-custom" onclick="startCustomTimer()">▶ 開始計時</button>
           </div>
         </div>
 
-        <button id="btnReset" class="btn btn-reset" onclick="resetToday()">
-          🔄 每日歸零重置（隔天重新計算）
-        </button>
+        <button id="btnReset" type="button" class="btn btn-reset" onclick="resetToday()">🔄 每日歸零重置（隔天重新計算）</button>
       </div>
 
-      <!-- 右側進度看板 -->
       <div class="card">
         <h2 class="card-title">📊 今日伸展累計與 MQTT 同步看板</h2>
-
         <div class="progress-header">
           <span>今日累計：<span id="todayMinutes" class="progress-big">0</span> 分鐘</span>
           <span>目標：60 分鐘</span>
         </div>
-
         <div class="progress-track">
           <div id="progressFill" class="progress-fill"></div>
         </div>
         <div id="progressText" class="progress-text">0%（還差 60 分鐘）</div>
-
         <div class="guard-box">
           <div class="guard-title">✅ 雲端延遲守護已啟用</div>
           <div id="lastRecord" class="guard-sub">尚未有今日伸展紀錄，點擊左側按鈕開始計時</div>
         </div>
-
         <div id="logBox" class="log-box"></div>
       </div>
     </div>
@@ -350,7 +319,6 @@
     let keepAliveInterval = null;
     let activeTimer = null;
     let audioCtx = null;
-    let pendingChimeAfterWake = false;
     let lastLocalUpdateMs = 0;
     let soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
 
@@ -366,34 +334,14 @@
       }
     }
 
-    async function toggleSoundEnabled() {
-      soundEnabled = !soundEnabled;
-      localStorage.setItem('stretch_sound_enabled', String(soundEnabled));
-      updateBellButtonUI();
-
-      if (soundEnabled) {
-        await ensureAudioReady();
-        if (activeTimer) {
-          startAudioKeepAlive();
-        }
-        addLog('🔔 已開啟計時結束響鈴');
-      } else {
-        stopAudioKeepAlive();
-        pendingChimeAfterWake = false;
-        addLog('🔕 已切換為靜音模式（時間到不會響鈴）');
-      }
-    }
-
-    async function ensureAudioReady() {
+    function wakeAudioContext() {
       if (!soundEnabled) return null;
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) return null;
-        if (!audioCtx) {
-          audioCtx = new AudioContextClass();
-        }
+        if (!audioCtx) audioCtx = new AudioContextClass();
         if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
-          await audioCtx.resume();
+          audioCtx.resume();
         }
         return audioCtx;
       } catch (e) {
@@ -410,248 +358,4 @@
         osc.type = 'sine';
         osc.frequency.setValueAtTime(120, now);
         gain.gain.setValueAtTime(0.0001, now);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.04);
-      } catch (e) {}
-    }
-
-    function startAudioKeepAlive() {
-      stopAudioKeepAlive();
-      if (!soundEnabled) return;
-      pulseKeepAlive();
-      keepAliveInterval = setInterval(async () => {
-        if (!soundEnabled) {
-          stopAudioKeepAlive();
-          return;
-        }
-        const ctx = await ensureAudioReady();
-        if (ctx && ctx.state === 'running') {
-          pulseKeepAlive();
-        }
-      }, 8000);
-    }
-
-    function stopAudioKeepAlive() {
-      if (keepAliveInterval) {
-        clearInterval(keepAliveInterval);
-        keepAliveInterval = null;
-      }
-    }
-
-    async function playCompletionChime() {
-      if (!soundEnabled) {
-        pendingChimeAfterWake = false;
-        addLog('🔕 靜音模式已開啟，略過結束響鈴');
-        return;
-      }
-
-      try {
-        const ctx = await ensureAudioReady();
-        if (!ctx) {
-          addLog('🔇 此瀏覽器不支援網頁音效');
-          return;
-        }
-
-        if (ctx.state !== 'running') {
-          pendingChimeAfterWake = true;
-          addLog('🔔 時間到！請點擊螢幕或切回畫面以喚醒響鈴');
-          return;
-        }
-
-        pendingChimeAfterWake = false;
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        const baseTime = ctx.currentTime + 0.05;
-
-        notes.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          const startTime = baseTime + idx * 0.2;
-          const duration = 0.34;
-
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, startTime);
-
-          gain.gain.setValueAtTime(0.001, startTime);
-          gain.gain.exponentialRampToValueAtTime(0.45, startTime + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-
-          osc.start(startTime);
-          osc.stop(startTime + duration + 0.03);
-        });
-      } catch (e) {
-        pendingChimeAfterWake = true;
-        addLog('🔇 音效播放受限，請確認 iPhone 媒體音量與靜音開關');
-      }
-    }
-
-    document.addEventListener('visibilitychange', async () => {
-      if (!document.hidden && pendingChimeAfterWake && soundEnabled) {
-        await playCompletionChime();
-      }
-    });
-
-    function getTodayKey() {
-      const now = new Date();
-      return now.getFullYear() + '-' +
-        String(now.getMonth() + 1).padStart(2, '0') + '-' +
-        String(now.getDate()).padStart(2, '0');
-    }
-
-    function formatTime(dateObj = new Date()) {
-      return [
-        String(dateObj.getHours()).padStart(2, '0'),
-        String(dateObj.getMinutes()).padStart(2, '0'),
-        String(dateObj.getSeconds()).padStart(2, '0')
-      ].join(':');
-    }
-
-    function formatClock(totalSeconds) {
-      const safeSec = Math.max(0, totalSeconds);
-      const mins = Math.floor(safeSec / 60);
-      const secs = safeSec % 60;
-      return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-    }
-
-    function addLog(text) {
-      const box = document.getElementById('logBox');
-      const line = document.createElement('div');
-      line.textContent = `[${formatTime()}] ${text}`;
-      box.appendChild(line);
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function loadState() {
-      const today = getTodayKey();
-      const savedDay = localStorage.getItem('stretch_day');
-      if (savedDay !== today) {
-        localStorage.setItem('stretch_day', today);
-        localStorage.setItem('stretch_minutes', '0');
-        localStorage.setItem('stretch_sessions', '0');
-        localStorage.setItem('stretch_last_text', '');
-      }
-      return {
-        minutes: parseInt(localStorage.getItem('stretch_minutes') || '0', 10),
-        sessions: parseInt(localStorage.getItem('stretch_sessions') || '0', 10),
-        lastText: localStorage.getItem('stretch_last_text') || ''
-      };
-    }
-
-    function saveState(minutes, sessions, lastText) {
-      localStorage.setItem('stretch_day', getTodayKey());
-      localStorage.setItem('stretch_minutes', String(minutes));
-      localStorage.setItem('stretch_sessions', String(sessions));
-      localStorage.setItem('stretch_last_text', lastText);
-    }
-
-    function getMilestoneTheme(minutes) {
-      if (minutes >= 60) {
-        return {
-          gradient: 'linear-gradient(90deg, #8b5cf6, #ec4899)',
-          numColor: '#db2777',
-          badge: '🏆 已達 60 分鐘滿標'
-        };
-      }
-      if (minutes >= 40) {
-        return {
-          gradient: 'linear-gradient(90deg, #f59e0b, #ea580c)',
-          numColor: '#ea580c',
-          badge: '🔥 已達 40 分鐘階段'
-        };
-      }
-      if (minutes >= 20) {
-        return {
-          gradient: 'linear-gradient(90deg, #0ea5e9, #2563eb)',
-          numColor: '#2563eb',
-          badge: '💧 已達 20 分鐘階段'
-        };
-      }
-      return {
-        gradient: 'linear-gradient(90deg, #22c55e, #0d9488)',
-        numColor: '#16a34a',
-        badge: '🌱 暖身起步中'
-      };
-    }
-
-    function renderUI() {
-      const state = loadState();
-      const pct = Math.min(100, Math.round((state.minutes / DAILY_GOAL_MINUTES) * 100));
-      const remain = Math.max(0, DAILY_GOAL_MINUTES - state.minutes);
-      const theme = getMilestoneTheme(state.minutes);
-
-      const numEl = document.getElementById('todayMinutes');
-      const fillEl = document.getElementById('progressFill');
-      numEl.textContent = state.minutes;
-      numEl.style.color = theme.numColor;
-      fillEl.style.width = pct + '%';
-      fillEl.style.background = theme.gradient;
-
-      document.getElementById('progressText').textContent =
-        remain === 0
-          ? `100%（🎉 已達成今日 60 分鐘目標！）・${theme.badge}`
-          : `${pct}%（還差 ${remain} 分鐘）・${theme.badge}`;
-
-      document.getElementById('lastRecord').textContent = state.lastText
-        ? state.lastText
-        : '尚未有今日伸展紀錄，點擊左側按鈕開始計時';
-    }
-
-    function setTimerButtonsDisabled(disabled) {
-      ['btn1', 'btn5', 'btn10', 'btn30', 'btn60', 'customMinutes', 'btnCustom', 'btnReset'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.disabled = disabled;
-      });
-    }
-
-    function startCustomTimer() {
-      const inputEl = document.getElementById('customMinutes');
-      const mins = parseInt(inputEl.value, 10);
-      if (isNaN(mins) || mins < 1 || mins > 999) {
-        alert('請輸入 1 到 999 之間的整數分鐘數');
-        inputEl.focus();
-        return;
-      }
-      startStretchTimer(mins, `自訂運動 ${mins} 分鐘`);
-    }
-
-    async function startStretchTimer(minutes, label) {
-      if (countdownInterval) clearInterval(countdownInterval);
-      pendingChimeAfterWake = false;
-
-      if (soundEnabled) {
-        await ensureAudioReady();
-        startAudioKeepAlive();
-      } else {
-        stopAudioKeepAlive();
-      }
-
-      const totalSeconds = minutes * 60;
-      const endAtMs = Date.now() + totalSeconds * 1000;
-      activeTimer = { minutes, label, endAtMs };
-
-      setTimerButtonsDisabled(true);
-      document.getElementById('timerBox').classList.add('active');
-      document.getElementById('timerLabel').textContent = `⏳ 正在進行：${label}（${minutes} 分鐘）`;
-      document.getElementById('timerClock').textContent = formatClock(totalSeconds);
-      addLog(`⏱️ 開始 ${minutes} 分鐘伸展計時（${label}）${soundEnabled ? '' : '［靜音］'}`);
-
-      countdownInterval = setInterval(async () => {
-        if (!activeTimer) return;
-        const remainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
-
-        if (remainSec <= 0) {
-          clearInterval(countdownInterval);
-          countdownInterval = null;
-          const finished = activeTimer;
-          activeTimer = null;
-          document.getElementById('timerBox').classList.remove('active');
-          setTimerButtonsDisabled(false);
-          await playCompletionChime();
-          stopAudioKeepAlive();
-          completeStretchTimer(finished.minutes, finished.label);
-        } else {
-          document.getElementById('timerClock').textContent = formatClock(remainSec);
+        osc.connect
