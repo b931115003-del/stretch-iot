@@ -123,9 +123,6 @@
       padding: 13px 12px;
       font-size: 0.98rem;
     }
-    .preset-grid .btn-full {
-      grid-column: 1 / -1;
-    }
     .custom-box {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
@@ -188,6 +185,7 @@
     .btn-1min { background: #16a34a; }
     .btn-5min { background: #0d9488; }
     .btn-10min { background: #0284c7; }
+    .btn-15min { background: #4f46e5; }
     .btn-30min { background: #2563eb; }
     .btn-60min { background: #7c3aed; }
     .btn-reset { background: #64748b; margin-bottom: 0; }
@@ -354,8 +352,9 @@
           <button id="btn1" type="button" class="btn btn-1min" onclick="startStretchTimer(1, '肩頸／眼部輕伸展')">⏱️ +1 分鐘</button>
           <button id="btn5" type="button" class="btn btn-5min" onclick="startStretchTimer(5, '全身起身伸展')">🔥 +5 分鐘</button>
           <button id="btn10" type="button" class="btn btn-10min" onclick="startStretchTimer(10, '快走／伸展 10 分鐘')">🚶 +10 分鐘</button>
+          <button id="btn15" type="button" class="btn btn-15min" onclick="startStretchTimer(15, '深蹲運動 15 分鐘')">🏋️ +15 分鐘</button>
           <button id="btn30" type="button" class="btn btn-30min" onclick="startStretchTimer(30, '中段運動 30 分鐘')">💪 +30 分鐘</button>
-          <button id="btn60" type="button" class="btn btn-60min btn-full" onclick="startStretchTimer(60, '完整運動 60 分鐘')">🏆 +60 分鐘（完整 1 小時計時）</button>
+          <button id="btn60" type="button" class="btn btn-60min" onclick="startStretchTimer(60, '完整運動 60 分鐘')">🏆 +60 分鐘</button>
         </div>
 
         <div class="custom-box">
@@ -709,7 +708,7 @@
     }
 
     function setTimerButtonsDisabled(disabled) {
-      ['btn1', 'btn5', 'btn10', 'btn30', 'btn60', 'customMinutes', 'btnCustom', 'btnReset'].forEach(id => {
+      ['btn1', 'btn5', 'btn10', 'btn15', 'btn30', 'btn60', 'customMinutes', 'btnCustom', 'btnReset'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = disabled;
       });
