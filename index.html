@@ -14,6 +14,14 @@
       color: #1e293b;
       min-height: 100vh;
       overflow-x: hidden;
+      transition: background 0.3s ease;
+    }
+    body.screen-flash {
+      animation: screenPulse 0.65s ease-in-out 4;
+    }
+    @keyframes screenPulse {
+      0%, 100% { background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%); }
+      50% { background: linear-gradient(135deg, #bbf7d0 0%, #a7f3d0 100%); }
     }
     .container { max-width: 960px; margin: 0 auto; }
     .header-card {
@@ -78,6 +86,21 @@
       border-radius: 18px;
       padding: 24px;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      border: 2px solid transparent;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .card.card-flash {
+      animation: cardFlash 0.6s ease-in-out 5;
+    }
+    @keyframes cardFlash {
+      0%, 100% {
+        border-color: transparent;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      }
+      50% {
+        border-color: #22c55e;
+        box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.25), 0 12px 28px rgba(22, 163, 74, 0.22);
+      }
     }
     .card-title { font-size: 1.2rem; font-weight: 800; margin: 0 0 16px 0; }
     .tip-box {
@@ -109,6 +132,43 @@
       border-radius: 8px;
       padding: 7px 14px;
       font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .done-alert-box {
+      display: none;
+      background: linear-gradient(135deg, #dcfce7 0%, #ecfdf5 100%);
+      border: 2px solid #22c55e;
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 16px;
+      animation: donePop 0.35s ease-out;
+    }
+    .done-alert-box.show { display: block; }
+    @keyframes donePop {
+      0% { transform: scale(0.95); opacity: 0.5; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .done-alert-title {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: #15803d;
+      margin-bottom: 4px;
+    }
+    .done-alert-sub {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #166534;
+      margin-bottom: 10px;
+    }
+    .btn-dismiss {
+      background: #16a34a;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 16px;
+      font-size: 0.86rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -336,7 +396,7 @@
     </div>
 
     <div class="grid">
-      <div class="card">
+      <div id="timerCard" class="card">
         <h2 class="card-title">🏃 起身伸展計時打卡</h2>
         <div class="tip-box">
           ⏰ <strong>按下即開始倒數：</strong>時間到響鈴提示，響音可關。
@@ -346,6 +406,12 @@
           <div id="timerLabel" class="timer-label">伸展計時中...</div>
           <div id="timerClock" class="timer-clock">01:00</div>
           <button type="button" class="btn-cancel" onclick="cancelTimer()">取消並結算已過整分</button>
+        </div>
+
+        <div id="doneAlertBox" class="done-alert-box">
+          <div id="doneAlertTitle" class="done-alert-title">✅ 伸展計時完成！</div>
+          <div id="doneAlertSub" class="done-alert-sub">已累計 +5 分鐘</div>
+          <button type="button" class="btn-dismiss" onclick="dismissCompletionAlert()">知道了</button>
         </div>
 
         <div class="preset-grid">
@@ -377,7 +443,7 @@
         <button id="btnReset" type="button" class="btn btn-reset" onclick="resetToday()">🔄 每日歸零重置（隔天重新計算）</button>
       </div>
 
-      <div class="card">
+      <div id="progressCard" class="card">
         <h2 class="card-title">📊 今日伸展累計與 MQTT 同步看板</h2>
         <div class="progress-header">
           <span>今日累計：<span id="todayMinutes" class="progress-big">0</span> 分鐘</span>
@@ -409,10 +475,13 @@
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbyCwRHEJ0trCfAumofkrU3JzG1zI_1R769F4-iOy2eH5k7kzy_zrXJwcZ7iqLDdastt/exec';
     const MQTT_TOPIC = 'stretch_tracker/home_sos_alert_9527/sync';
     const DAILY_GOAL_MINUTES = 60;
+    const BASE_PAGE_TITLE = '久坐起身運動伸展追蹤看板';
 
     let mqttClient = null;
     let countdownInterval = null;
     let keepAliveInterval = null;
+    let titleBlinkInterval = null;
+    let doneAlertTimeout = null;
     let activeTimer = null;
     let audioCtx = null;
     let lastLocalUpdateMs = 0;
@@ -426,6 +495,79 @@
         addLog('⚠️ 雲端狀態同步異常：' + err.message);
       }
     }
+
+    function stopTitleBlink() {
+      if (titleBlinkInterval) {
+        clearInterval(titleBlinkInterval);
+        titleBlinkInterval = null;
+      }
+      if (!activeTimer) {
+        document.title = BASE_PAGE_TITLE;
+      }
+    }
+
+    function startTitleBlink(doneMins) {
+      stopTitleBlink();
+      const alertTitle = `✅ 伸展完成 (+${doneMins}分)！`;
+      let showAlert = true;
+      document.title = alertTitle;
+      titleBlinkInterval = setInterval(() => {
+        document.title = showAlert ? alertTitle : `⏰ 請查看看板｜${BASE_PAGE_TITLE}`;
+        showAlert = !showAlert;
+      }, 900);
+    }
+
+    function triggerVisualCompletionAlert(addMin, label) {
+      // 1. 畫面與卡片綠色脈衝閃爍
+      document.body.classList.remove('screen-flash');
+      const timerCard = document.getElementById('timerCard');
+      const progressCard = document.getElementById('progressCard');
+      if (timerCard) timerCard.classList.remove('card-flash');
+      if (progressCard) progressCard.classList.remove('card-flash');
+
+      void document.body.offsetWidth;
+      document.body.classList.add('screen-flash');
+      if (timerCard) timerCard.classList.add('card-flash');
+      if (progressCard) progressCard.classList.add('card-flash');
+
+      // 2. 顯示完成提示框（停留 8 秒或手動點「知道了」關閉）
+      if (doneAlertTimeout) clearTimeout(doneAlertTimeout);
+      const alertBox = document.getElementById('doneAlertBox');
+      const alertTitle = document.getElementById('doneAlertTitle');
+      const alertSub = document.getElementById('doneAlertSub');
+      if (alertBox && alertTitle && alertSub) {
+        alertTitle.textContent = `✅ ${label} 完成！`;
+        alertSub.textContent = `本次已累計 +${addMin} 分鐘`;
+        alertBox.classList.add('show');
+        doneAlertTimeout = setTimeout(() => {
+          dismissCompletionAlert();
+        }, 8000);
+      }
+
+      // 3. 瀏覽器分頁標題閃爍提醒
+      startTitleBlink(addMin);
+    }
+
+    function dismissCompletionAlert() {
+      if (doneAlertTimeout) {
+        clearTimeout(doneAlertTimeout);
+        doneAlertTimeout = null;
+      }
+      const alertBox = document.getElementById('doneAlertBox');
+      if (alertBox) alertBox.classList.remove('show');
+      document.body.classList.remove('screen-flash');
+      const timerCard = document.getElementById('timerCard');
+      const progressCard = document.getElementById('progressCard');
+      if (timerCard) timerCard.classList.remove('card-flash');
+      if (progressCard) progressCard.classList.remove('card-flash');
+      stopTitleBlink();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && titleBlinkInterval) {
+        setTimeout(stopTitleBlink, 1800);
+      }
+    });
 
     function updateBellButtonUI() {
       const btn = document.getElementById('bellToggleBtn');
@@ -522,7 +664,7 @@
         addLog('🔔 已開啟計時結束響鈴');
       } else {
         stopAudioKeepAlive();
-        addLog('🔕 已切換為靜音模式（時間到不會響鈴）');
+        addLog('🔕 已切換為靜音模式（時間到以畫面閃爍＋完成提示框＋分頁標題提醒）');
       }
     }
 
@@ -737,6 +879,7 @@
 
     function startStretchTimer(minutes, label) {
       if (countdownInterval) clearInterval(countdownInterval);
+      dismissCompletionAlert();
 
       if (soundEnabled) {
         startAudioKeepAlive();
@@ -753,6 +896,7 @@
       document.getElementById('timerBox').classList.add('active');
       document.getElementById('timerLabel').textContent = `⏳ 正在進行：${label}（${minutes} 分鐘）`;
       document.getElementById('timerClock').textContent = formatClock(totalSeconds);
+      document.title = `(${formatClock(totalSeconds)}) ${label}`;
       addLog(`⏱️ 開始 ${minutes} 分鐘伸展計時（${label}），計時期間暫停推播${soundEnabled ? '' : '［靜音］'}`);
 
       notifyGasAction('action=start');
@@ -770,9 +914,12 @@
           setTimerButtonsDisabled(false);
           playCompletionChime();
           stopAudioKeepAlive();
+          triggerVisualCompletionAlert(finished.minutes, finished.label);
           completeStretchTimer(finished.minutes, finished.label, { partial: false });
         } else {
-          document.getElementById('timerClock').textContent = formatClock(remainSec);
+          const clockStr = formatClock(remainSec);
+          document.getElementById('timerClock').textContent = clockStr;
+          document.title = `(${clockStr}) ${activeTimer.label}`;
         }
       }, 250);
     }
@@ -788,6 +935,7 @@
       activeTimer = null;
       document.getElementById('timerBox').classList.remove('active');
       setTimerButtonsDisabled(false);
+      document.title = BASE_PAGE_TITLE;
 
       if (!current) return;
 
@@ -818,7 +966,7 @@
       if (options.partial) {
         addLog(`📌 中途結算完成！已累計 +${addMin} 分鐘，今日共 ${newMinutes}/60 分鐘`);
       } else {
-        addLog(`🔔 計時完成！已累計 +${addMin} 分鐘，今日共 ${newMinutes}/60 分鐘`);
+        addLog(`✨ 計時完成！已累計 +${addMin} 分鐘，今日共 ${newMinutes}/60 分鐘`);
       }
 
       if (prevMinutes < 30 && newMinutes >= 30) {
@@ -859,6 +1007,7 @@
 
     function resetToday() {
       if (!confirm('確定要將今日累計分鐘數歸零嗎？')) return;
+      dismissCompletionAlert();
       lastLocalUpdateMs = Date.now();
       saveState(0, 0, '');
       renderUI();
