@@ -197,12 +197,31 @@
       border-radius: 999px;
       overflow: hidden;
       margin-bottom: 16px;
+      display: flex;
     }
-    .progress-fill {
+    .seg-green {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #22c55e, #0d9488);
-      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #16a34a);
+      transition: width 0.35s ease;
+    }
+    .seg-blue {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0ea5e9, #2563eb);
+      transition: width 0.35s ease;
+    }
+    .seg-orange {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #ea580c);
+      transition: width 0.35s ease;
+    }
+    .seg-purple {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #8b5cf6, #ec4899);
+      transition: width 0.35s ease;
     }
     .progress-text {
       text-align: center;
@@ -297,7 +316,10 @@
           <span>目標：60 分鐘</span>
         </div>
         <div class="progress-track">
-          <div id="progressFill" class="progress-fill"></div>
+          <div id="segGreen" class="seg-green"></div>
+          <div id="segBlue" class="seg-blue"></div>
+          <div id="segOrange" class="seg-orange"></div>
+          <div id="segPurple" class="seg-purple"></div>
         </div>
         <div id="progressText" class="progress-text">0%（還差 60 分鐘）</div>
         <div class="guard-box">
@@ -508,30 +530,45 @@
       localStorage.setItem('stretch_last_text', lastText);
     }
 
-    function getMilestoneTheme(minutes) {
-      if (minutes >= 60) return { gradient: 'linear-gradient(90deg, #8b5cf6, #ec4899)', numColor: '#db2777', badge: '🏆 已達 60 分鐘滿標' };
-      if (minutes >= 40) return { gradient: 'linear-gradient(90deg, #f59e0b, #ea580c)', numColor: '#ea580c', badge: '🔥 已達 40 分鐘階段' };
-      if (minutes >= 20) return { gradient: 'linear-gradient(90deg, #0ea5e9, #2563eb)', numColor: '#2563eb', badge: '💧 已達 20 分鐘階段' };
-      return { gradient: 'linear-gradient(90deg, #22c55e, #0d9488)', numColor: '#16a34a', badge: '🌱 暖身起步中' };
+    function getMilestoneBadge(minutes) {
+      if (minutes >= 60) return { numColor: '#db2777', badge: '🏆 已達 60 分鐘滿標' };
+      if (minutes >= 40) return { numColor: '#ea580c', badge: '🔥 已加入橘色區段（40分以上）' };
+      if (minutes >= 20) return { numColor: '#2563eb', badge: '💧 已加入藍色區段（20分以上）' };
+      return { numColor: '#16a34a', badge: '🌱 綠色暖身區段（0～20分）' };
+    }
+
+    // 計算各區段在「總長度基準」中的百分比寬度
+    // 60 分鐘以內以 60 分鐘為滿條；超過 60 分鐘時按實際總分鐘數等比例顯示
+    function updateSegmentsBar(minutes) {
+      const baseTotal = Math.max(DAILY_GOAL_MINUTES, minutes);
+
+      const greenMin = Math.max(0, Math.min(minutes, 20));
+      const blueMin = Math.max(0, Math.min(minutes, 40) - 20);
+      const orangeMin = Math.max(0, Math.min(minutes, 60) - 40);
+      const purpleMin = Math.max(0, minutes - 60);
+
+      document.getElementById('segGreen').style.width = ((greenMin / baseTotal) * 100) + '%';
+      document.getElementById('segBlue').style.width = ((blueMin / baseTotal) * 100) + '%';
+      document.getElementById('segOrange').style.width = ((orangeMin / baseTotal) * 100) + '%';
+      document.getElementById('segPurple').style.width = ((purpleMin / baseTotal) * 100) + '%';
     }
 
     function renderUI() {
       const state = loadState();
       const pct = Math.min(100, Math.round((state.minutes / DAILY_GOAL_MINUTES) * 100));
       const remain = Math.max(0, DAILY_GOAL_MINUTES - state.minutes);
-      const theme = getMilestoneTheme(state.minutes);
+      const info = getMilestoneBadge(state.minutes);
 
       const numEl = document.getElementById('todayMinutes');
-      const fillEl = document.getElementById('progressFill');
       numEl.textContent = state.minutes;
-      numEl.style.color = theme.numColor;
-      fillEl.style.width = pct + '%';
-      fillEl.style.background = theme.gradient;
+      numEl.style.color = info.numColor;
+
+      updateSegmentsBar(state.minutes);
 
       document.getElementById('progressText').textContent =
         remain === 0
-          ? `100%（🎉 已達成今日 60 分鐘目標！）・${theme.badge}`
-          : `${pct}%（還差 ${remain} 分鐘）・${theme.badge}`;
+          ? `100%（🎉 已達成今日 60 分鐘目標！）・${info.badge}`
+          : `${pct}%（還差 ${remain} 分鐘）・${info.badge}`;
 
       document.getElementById('lastRecord').textContent = state.lastText
         ? state.lastText
@@ -625,7 +662,7 @@
 
       [20, 40, 60].forEach(milestone => {
         if (prevMinutes < milestone && newMinutes >= milestone) {
-          addLog(`🌈 達成 ${milestone} 分鐘里程碑，進度條已切換新色彩！`);
+          addLog(`🌈 達成 ${milestone} 分鐘里程碑，新增分段色塊！`);
         }
       });
 
