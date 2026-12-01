@@ -329,4 +329,379 @@
         btn.textContent = '🔔 響鈴：開';
         btn.classList.remove('muted');
       } else {
-        btn.textContent
+        btn.textContent = '🔕 響鈴：靜音';
+        btn.classList.add('muted');
+      }
+    }
+
+    function resetAndUnlockAudio() {
+      if (!soundEnabled) return null;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+
+        if (audioCtx) {
+          try { audioCtx.close(); } catch (e) {}
+          audioCtx = null;
+        }
+
+        audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+          audioCtx.resume();
+        }
+
+        const buffer = audioCtx.createBuffer(1, 1, 22050);
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioCtx.destination);
+        source.start(0);
+
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function pulseKeepAlive() {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+          audioCtx.resume();
+        }
+        if (audioCtx.state !== 'running') return;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const now = audioCtx.currentTime;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(120, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.04);
+      } catch (e) {}
+    }
+
+    function startAudioKeepAlive() {
+      stopAudioKeepAlive();
+      if (!soundEnabled) return;
+      resetAndUnlockAudio();
+      pulseKeepAlive();
+      keepAliveInterval = setInterval(() => {
+        if (!soundEnabled) {
+          stopAudioKeepAlive();
+          return;
+        }
+        pulseKeepAlive();
+      }, 5000);
+    }
+
+    function stopAudioKeepAlive() {
+      if (keepAliveInterval) {
+        clearInterval(keepAliveInterval);
+        keepAliveInterval = null;
+      }
+    }
+
+    function toggleSoundEnabled() {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem('stretch_sound_enabled', String(soundEnabled));
+      updateBellButtonUI();
+      if (soundEnabled) {
+        if (activeTimer) {
+          startAudioKeepAlive();
+        } else {
+          resetAndUnlockAudio();
+        }
+        addLog('🔔 已開啟計時結束響鈴');
+      } else {
+        stopAudioKeepAlive();
+        addLog('🔕 已切換為靜音模式（時間到不會響鈴）');
+      }
+    }
+
+    function playCompletionChime() {
+      if (!soundEnabled) {
+        addLog('🔕 靜音模式已開啟，略過結束響鈴');
+        return;
+      }
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+          audioCtx.resume();
+        }
+
+        const ctx = audioCtx;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        const baseTime = ctx.currentTime + 0.05;
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const startTime = baseTime + idx * 0.2;
+          const duration = 0.34;
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, startTime);
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.45, startTime + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(startTime);
+          osc.stop(startTime + duration + 0.03);
+        });
+      } catch (e) {}
+    }
+
+    function getTodayKey() {
+      const now = new Date();
+      return now.getFullYear() + '-' +
+        String(now.getMonth() + 1).padStart(2, '0') + '-' +
+        String(now.getDate()).padStart(2, '0');
+    }
+
+    function formatTime(dateObj = new Date()) {
+      return [
+        String(dateObj.getHours()).padStart(2, '0'),
+        String(dateObj.getMinutes()).padStart(2, '0'),
+        String(dateObj.getSeconds()).padStart(2, '0')
+      ].join(':');
+    }
+
+    function formatClock(totalSeconds) {
+      const safeSec = Math.max(0, totalSeconds);
+      const mins = Math.floor(safeSec / 60);
+      const secs = safeSec % 60;
+      return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+
+    function addLog(text) {
+      const box = document.getElementById('logBox');
+      const line = document.createElement('div');
+      line.textContent = `[${formatTime()}] ${text}`;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function loadState() {
+      const today = getTodayKey();
+      const savedDay = localStorage.getItem('stretch_day');
+      if (savedDay !== today) {
+        localStorage.setItem('stretch_day', today);
+        localStorage.setItem('stretch_minutes', '0');
+        localStorage.setItem('stretch_sessions', '0');
+        localStorage.setItem('stretch_last_text', '');
+      }
+      return {
+        minutes: parseInt(localStorage.getItem('stretch_minutes') || '0', 10),
+        sessions: parseInt(localStorage.getItem('stretch_sessions') || '0', 10),
+        lastText: localStorage.getItem('stretch_last_text') || ''
+      };
+    }
+
+    function saveState(minutes, sessions, lastText) {
+      localStorage.setItem('stretch_day', getTodayKey());
+      localStorage.setItem('stretch_minutes', String(minutes));
+      localStorage.setItem('stretch_sessions', String(sessions));
+      localStorage.setItem('stretch_last_text', lastText);
+    }
+
+    function getMilestoneTheme(minutes) {
+      if (minutes >= 60) return { gradient: 'linear-gradient(90deg, #8b5cf6, #ec4899)', numColor: '#db2777', badge: '🏆 已達 60 分鐘滿標' };
+      if (minutes >= 40) return { gradient: 'linear-gradient(90deg, #f59e0b, #ea580c)', numColor: '#ea580c', badge: '🔥 已達 40 分鐘階段' };
+      if (minutes >= 20) return { gradient: 'linear-gradient(90deg, #0ea5e9, #2563eb)', numColor: '#2563eb', badge: '💧 已達 20 分鐘階段' };
+      return { gradient: 'linear-gradient(90deg, #22c55e, #0d9488)', numColor: '#16a34a', badge: '🌱 暖身起步中' };
+    }
+
+    function renderUI() {
+      const state = loadState();
+      const pct = Math.min(100, Math.round((state.minutes / DAILY_GOAL_MINUTES) * 100));
+      const remain = Math.max(0, DAILY_GOAL_MINUTES - state.minutes);
+      const theme = getMilestoneTheme(state.minutes);
+
+      const numEl = document.getElementById('todayMinutes');
+      const fillEl = document.getElementById('progressFill');
+      numEl.textContent = state.minutes;
+      numEl.style.color = theme.numColor;
+      fillEl.style.width = pct + '%';
+      fillEl.style.background = theme.gradient;
+
+      document.getElementById('progressText').textContent =
+        remain === 0
+          ? `100%（🎉 已達成今日 60 分鐘目標！）・${theme.badge}`
+          : `${pct}%（還差 ${remain} 分鐘）・${theme.badge}`;
+
+      document.getElementById('lastRecord').textContent = state.lastText
+        ? state.lastText
+        : '尚未有今日伸展紀錄，點擊左側按鈕開始計時';
+    }
+
+    function setTimerButtonsDisabled(disabled) {
+      ['btn1', 'btn5', 'btn10', 'btn30', 'btn60', 'customMinutes', 'btnCustom', 'btnReset'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = disabled;
+      });
+    }
+
+    function startCustomTimer() {
+      const inputEl = document.getElementById('customMinutes');
+      const mins = parseInt(inputEl.value, 10);
+      if (isNaN(mins) || mins < 1 || mins > 999) {
+        alert('請輸入 1 到 999 之間的整數分鐘數');
+        inputEl.focus();
+        return;
+      }
+      inputEl.blur();
+      startStretchTimer(mins, `自訂運動 ${mins} 分鐘`);
+    }
+
+    function startStretchTimer(minutes, label) {
+      if (countdownInterval) clearInterval(countdownInterval);
+
+      if (soundEnabled) {
+        startAudioKeepAlive();
+      } else {
+        stopAudioKeepAlive();
+      }
+
+      const totalSeconds = minutes * 60;
+      const endAtMs = Date.now() + totalSeconds * 1000;
+      activeTimer = { minutes, label, endAtMs };
+
+      setTimerButtonsDisabled(true);
+      document.getElementById('timerBox').classList.add('active');
+      document.getElementById('timerLabel').textContent = `⏳ 正在進行：${label}（${minutes} 分鐘）`;
+      document.getElementById('timerClock').textContent = formatClock(totalSeconds);
+      addLog(`⏱️ 開始 ${minutes} 分鐘伸展計時（${label}）${soundEnabled ? '' : '［靜音］'}`);
+
+      countdownInterval = setInterval(() => {
+        if (!activeTimer) return;
+        const remainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
+
+        if (remainSec <= 0) {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+          const finished = activeTimer;
+          activeTimer = null;
+          document.getElementById('timerBox').classList.remove('active');
+          setTimerButtonsDisabled(false);
+          playCompletionChime();
+          stopAudioKeepAlive();
+          completeStretchTimer(finished.minutes, finished.label);
+        } else {
+          document.getElementById('timerClock').textContent = formatClock(remainSec);
+        }
+      }, 250);
+    }
+
+    function cancelTimer() {
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      stopAudioKeepAlive();
+      if (activeTimer) {
+        addLog(`⏹️ 已取消 ${activeTimer.minutes} 分鐘計時，未計入累計`);
+        activeTimer = null;
+      }
+      document.getElementById('timerBox').classList.remove('active');
+      setTimerButtonsDisabled(false);
+    }
+
+    async function completeStretchTimer(addMin, label) {
+      const state = loadState();
+      const prevMinutes = state.minutes;
+      const newMinutes = state.minutes + addMin;
+      const newSessions = state.sessions + 1;
+      const nowStr = formatTime();
+      const lastText = `最近一次：${label} +${addMin} 分鐘（${nowStr}，累計 ${newMinutes} 分鐘 / ${newSessions} 次）`;
+
+      lastLocalUpdateMs = Date.now();
+      saveState(newMinutes, newSessions, lastText);
+      renderUI();
+      addLog(`🔔 計時完成！已累計 +${addMin} 分鐘，今日共 ${newMinutes}/60 分鐘`);
+
+      [20, 40, 60].forEach(milestone => {
+        if (prevMinutes < milestone && newMinutes >= milestone) {
+          addLog(`🌈 達成 ${milestone} 分鐘里程碑，進度條已切換新色彩！`);
+        }
+      });
+
+      try {
+        if (mqttClient && mqttClient.connected) {
+          mqttClient.publish(MQTT_TOPIC, JSON.stringify({
+            day: getTodayKey(),
+            minutes: newMinutes,
+            sessions: newSessions,
+            lastText: lastText,
+            updatedAt: lastLocalUpdateMs
+          }), { retain: true });
+        }
+
+        if (GAS_URL && !GAS_URL.includes('請貼上你的GAS網址')) {
+          const url = `${GAS_URL}?action=done&addMin=${encodeURIComponent(addMin)}&totalMinutes=${encodeURIComponent(newMinutes)}&label=${encodeURIComponent(label + ' +' + addMin + '分鐘')}`;
+          await fetch(url, { mode: 'no-cors' });
+          addLog('☁️ 已同步重置雲端延遲警示計時器');
+        }
+      } catch (err) {
+        addLog('⚠️ 雲端同步異常：' + err.message);
+      }
+    }
+
+    function resetToday() {
+      if (!confirm('確定要將今日累計分鐘數歸零嗎？')) return;
+      lastLocalUpdateMs = Date.now();
+      saveState(0, 0, '');
+      renderUI();
+      addLog('🔄 今日伸展分鐘數已手動歸零');
+
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(MQTT_TOPIC, JSON.stringify({
+          day: getTodayKey(),
+          minutes: 0,
+          sessions: 0,
+          lastText: '',
+          updatedAt: lastLocalUpdateMs
+        }), { retain: true });
+      }
+    }
+
+    function initMqtt() {
+      const statusEl = document.getElementById('mqttStatus');
+      mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+
+      mqttClient.on('connect', () => {
+        statusEl.textContent = '已連線至即時看板';
+        statusEl.classList.remove('offline');
+        addLog('🌐 MQTT 伸展看板頻道已連線');
+        mqttClient.subscribe(MQTT_TOPIC);
+      });
+
+      mqttClient.on('message', (topic, message) => {
+        try {
+          const data = JSON.parse(message.toString());
+          if (data.day === getTodayKey() && typeof data.minutes === 'number') {
+            if (typeof data.updatedAt === 'number' && data.updatedAt < lastLocalUpdateMs) return;
+            const current = loadState();
+            if (data.minutes < current.minutes && (Date.now() - lastLocalUpdateMs) < 10000) return;
+            saveState(data.minutes, data.sessions || 0, data.lastText || '');
+            renderUI();
+          }
+        } catch (e) {}
+      });
+
+      mqttClient.on('offline', () => {
+        statusEl.textContent = '看板離線中';
+        statusEl.classList.add('offline');
+      });
+    }
+
+    updateBellButtonUI();
+    addLog('✅ 運動伸展計時看板已啟動');
+    renderUI();
+    initMqtt();
+  </script>
+</body>
+</html>
