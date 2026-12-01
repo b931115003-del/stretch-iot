@@ -327,6 +327,7 @@
       height: 100%;
       width: 0%;
       background: linear-gradient(90deg, #8b5cf6, #ec4899);
+      box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.45);
       transition: width 0.35s ease;
     }
     .progress-text {
@@ -358,6 +359,24 @@
       border: 2px solid #fb7185;
       color: #be123c;
     }
+    .celebration-banner.tier-surge {
+      background: linear-gradient(135deg, #ffedd5 0%, #fef08a 100%);
+      border: 2px solid #f97316;
+      color: #9a3412;
+    }
+    .celebration-banner.tier-peak {
+      background: linear-gradient(135deg, #f3e8ff 0%, #fce7f3 100%);
+      border: 2px solid #a855f7;
+      color: #6b21a8;
+    }
+    .celebration-banner.bump {
+      animation: bannerBump 0.65s ease-out;
+    }
+    @keyframes bannerBump {
+      0% { transform: scale(0.96); }
+      45% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
     .celebration-badge-img {
       font-size: 2.2rem;
       line-height: 1.2;
@@ -366,6 +385,12 @@
     .celebration-title {
       font-size: 1.15rem;
       font-weight: 900;
+    }
+    .celebration-sub {
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-top: 4px;
+      opacity: 0.92;
     }
     .guard-box {
       background: #f0fdf4;
@@ -506,6 +531,7 @@
         <div id="celebrationBanner" class="celebration-banner">
           <div id="celebrationBadge" class="celebration-badge-img"></div>
           <div id="celebrationTitle" class="celebration-title"></div>
+          <div id="celebrationSub" class="celebration-sub"></div>
         </div>
 
         <div class="guard-box">
@@ -528,9 +554,11 @@
     let keepAliveInterval = null;
     let titleBlinkInterval = null;
     let doneAlertTimeout = null;
+    let extraBumpTimeout = null;
     let activeTimer = null;
     let audioCtx = null;
     let lastLocalUpdateMs = 0;
+    let extraSessionNotice = '';
     let soundEnabled = true;
 
     try {
@@ -831,7 +859,7 @@
       if (minutes >= 60) {
         const extra = minutes - 60;
         return {
-          numColor: '#db2777',
+          numColor: minutes >= 90 ? '#7e22ce' : (minutes >= 75 ? '#ea580c' : '#db2777'),
           badge: extra > 0 ? ('，並超越' + extra + '分鐘') : ''
         };
       }
@@ -858,21 +886,48 @@
       const banner = document.getElementById('celebrationBanner');
       const badgeEl = document.getElementById('celebrationBadge');
       const titleEl = document.getElementById('celebrationTitle');
-      if (!banner || !badgeEl || !titleEl) return;
+      const subEl = document.getElementById('celebrationSub');
+      if (!banner || !badgeEl || !titleEl || !subEl) return;
 
       banner.className = 'celebration-banner';
       badgeEl.textContent = '';
       titleEl.textContent = '';
+      subEl.textContent = '';
 
-      if (minutes >= 60) {
+      if (minutes >= 90) {
+        banner.classList.add('goal', 'tier-peak');
+        badgeEl.textContent = '👑🌟🚀';
+        titleEl.textContent = '今天狀態太強啦';
+        subEl.textContent = extraSessionNotice;
+      } else if (minutes >= 75) {
+        banner.classList.add('goal', 'tier-surge');
+        badgeEl.textContent = '🔥⚡';
+        titleEl.textContent = '體能續航力滿點';
+        subEl.textContent = extraSessionNotice;
+      } else if (minutes >= 60) {
         banner.classList.add('goal');
         badgeEl.textContent = '🎊🏆🎉';
         titleEl.textContent = '你很棒 繼續加油唷';
+        subEl.textContent = extraSessionNotice;
       } else if (minutes >= 30) {
         banner.classList.add('midway');
         badgeEl.textContent = '👏💪';
         titleEl.textContent = '半程 30 分鐘，加油！';
       }
+    }
+
+    function triggerExtraMilestoneBump(addMin, newMinutes) {
+      extraSessionNotice = '剛又多累積 +' + addMin + ' 分鐘，今日累計 ' + newMinutes + ' 分鐘';
+      renderCelebrationBanner(newMinutes);
+      const banner = document.getElementById('celebrationBanner');
+      if (!banner) return;
+      banner.classList.remove('bump');
+      void banner.offsetWidth;
+      banner.classList.add('bump');
+      if (extraBumpTimeout) clearTimeout(extraBumpTimeout);
+      extraBumpTimeout = setTimeout(function () {
+        banner.classList.remove('bump');
+      }, 800);
     }
 
     function renderUI() {
@@ -1005,9 +1060,17 @@
       const nowStr = formatTime();
       const lastText = '最近一次：' + label + ' +' + addMin + ' 分鐘（' + nowStr + '，累計 ' + newMinutes + ' 分鐘 / ' + newSessions + ' 次）';
 
+      if (newMinutes >= 60) {
+        extraSessionNotice = '剛又多累積 +' + addMin + ' 分鐘，今日累計 ' + newMinutes + ' 分鐘';
+      }
+
       lastLocalUpdateMs = Date.now();
       saveState(newMinutes, newSessions, lastText);
       renderUI();
+
+      if (newMinutes >= 60) {
+        triggerExtraMilestoneBump(addMin, newMinutes);
+      }
 
       if (opts.partial) {
         addLog('📌 中途結算完成！已累計 +' + addMin + ' 分鐘，今日共 ' + newMinutes + '/60 分鐘');
@@ -1022,6 +1085,8 @@
       if (prevMinutes < 60 && newMinutes >= 60) {
         launchConfetti();
         addLog('🎉 達成 60 分鐘滿標慶祝！已施放彩色紙花並顯示達標卡片！');
+      } else if (newMinutes >= 60) {
+        addLog('⚡ 達標後再加碼 +' + addMin + ' 分鐘，今日累計 ' + newMinutes + ' 分鐘！');
       }
 
       [20, 40].forEach(function (milestone) {
@@ -1056,6 +1121,7 @@
     function resetToday() {
       if (!confirm('確定要將今日累計分鐘數歸零嗎？')) return;
       dismissCompletionAlert();
+      extraSessionNotice = '';
       lastLocalUpdateMs = Date.now();
       saveState(0, 0, '');
       renderUI();
