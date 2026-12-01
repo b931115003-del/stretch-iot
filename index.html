@@ -141,9 +141,15 @@
       text-align: center;
       margin-bottom: 16px;
       display: none;
+      transition: background 0.2s ease, border-color 0.2s ease;
     }
     .timer-box.active {
       display: block;
+    }
+    .timer-box.countdown-urgent {
+      background: #fff7ed;
+      border: 3px solid #f97316;
+      box-shadow: 0 0 0 5px rgba(249, 115, 22, 0.18);
     }
     .timer-label {
       font-size: 0.9rem;
@@ -151,12 +157,30 @@
       color: #0e7490;
       margin-bottom: 4px;
     }
+    .timer-box.countdown-urgent .timer-label {
+      color: #c2410c;
+      font-size: 1rem;
+    }
     .timer-clock {
       font-size: 2.2rem;
       font-weight: 900;
       color: #0f172a;
       letter-spacing: 2px;
       margin-bottom: 10px;
+      transition: transform 0.2s ease, color 0.2s ease, font-size 0.2s ease;
+    }
+    .timer-clock.final-five {
+      font-size: 4.2rem;
+      line-height: 1.1;
+      letter-spacing: 0;
+      color: #ea580c;
+      margin: 6px 0 14px 0;
+      animation: finalBeat 0.55s ease-out;
+    }
+    @keyframes finalBeat {
+      0% { transform: scale(0.72); opacity: 0.65; }
+      55% { transform: scale(1.16); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
     }
     .btn-cancel {
       background: #f1f5f9;
@@ -170,36 +194,44 @@
     }
     .done-alert-box {
       display: none;
-      background: linear-gradient(135deg, #dcfce7 0%, #ecfdf5 100%);
-      border: 2px solid #22c55e;
-      border-radius: 14px;
-      padding: 16px;
+      background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+      border: 3px solid #16a34a;
+      border-radius: 18px;
+      padding: 24px 20px;
       text-align: center;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 28px rgba(22, 163, 74, 0.22);
     }
     .done-alert-box.show {
       display: block;
+      animation: doneExpand 0.35s ease-out;
+    }
+    @keyframes doneExpand {
+      0% { transform: scale(0.92); opacity: 0.5; }
+      65% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
     }
     .done-alert-title {
-      font-size: 1.15rem;
+      font-size: 1.55rem;
       font-weight: 900;
-      color: #15803d;
-      margin-bottom: 4px;
+      color: #14532d;
+      margin-bottom: 8px;
+      line-height: 1.3;
     }
     .done-alert-sub {
-      font-size: 0.92rem;
-      font-weight: 700;
+      font-size: 1.18rem;
+      font-weight: 800;
       color: #166534;
-      margin-bottom: 10px;
+      margin-bottom: 16px;
     }
     .btn-dismiss {
       background: #16a34a;
       color: #ffffff;
       border: none;
-      border-radius: 8px;
-      padding: 6px 16px;
-      font-size: 0.86rem;
-      font-weight: 700;
+      border-radius: 10px;
+      padding: 10px 24px;
+      font-size: 1rem;
+      font-weight: 800;
       cursor: pointer;
     }
     .preset-grid {
@@ -556,6 +588,7 @@
     let doneAlertTimeout = null;
     let extraBumpTimeout = null;
     let activeTimer = null;
+    let lastRenderedUrgentSec = null;
     let audioCtx = null;
     let lastLocalUpdateMs = 0;
     let extraSessionNotice = '';
@@ -625,6 +658,46 @@
       }, 900);
     }
 
+    function resetCountdownVisual() {
+      lastRenderedUrgentSec = null;
+      const timerBox = document.getElementById('timerBox');
+      const clockEl = document.getElementById('timerClock');
+      const labelEl = document.getElementById('timerLabel');
+      if (timerBox) timerBox.classList.remove('countdown-urgent');
+      if (clockEl) clockEl.classList.remove('final-five');
+      if (labelEl && activeTimer) {
+        labelEl.textContent = '⏳ 正在進行：' + activeTimer.label + '（' + activeTimer.minutes + ' 分鐘）';
+      }
+    }
+
+    function updateCountdownDisplay(remainSec, timerObj) {
+      const timerBox = document.getElementById('timerBox');
+      const clockEl = document.getElementById('timerClock');
+      const labelEl = document.getElementById('timerLabel');
+      if (!clockEl || !timerObj) return;
+
+      if (remainSec >= 1 && remainSec <= 5) {
+        if (timerBox) timerBox.classList.add('countdown-urgent');
+        if (labelEl) labelEl.textContent = '🔥 即將結束倒數：' + timerObj.label;
+        clockEl.textContent = String(remainSec);
+        clockEl.classList.add('final-five');
+        if (lastRenderedUrgentSec !== remainSec) {
+          lastRenderedUrgentSec = remainSec;
+          clockEl.classList.remove('final-five');
+          void clockEl.offsetWidth;
+          clockEl.classList.add('final-five');
+        }
+        document.title = '🔥 ' + remainSec + '！' + timerObj.label;
+      } else {
+        if (timerBox) timerBox.classList.remove('countdown-urgent');
+        clockEl.classList.remove('final-five');
+        lastRenderedUrgentSec = null;
+        const clockStr = formatClock(remainSec);
+        clockEl.textContent = clockStr;
+        document.title = '(' + clockStr + ') ' + timerObj.label;
+      }
+    }
+
     function triggerVisualCompletionAlert(addMin, label) {
       const timerCard = document.getElementById('timerCard');
       const progressCard = document.getElementById('progressCard');
@@ -632,7 +705,6 @@
       if (timerCard) timerCard.classList.remove('card-flash');
       if (progressCard) progressCard.classList.remove('card-flash');
 
-      // 僅在「關閉響鈴（靜音）」時觸發閃爍畫面，與開啟響鈴做出明顯區隔
       if (!soundEnabled) {
         void document.body.offsetWidth;
         document.body.classList.add('screen-flash');
@@ -647,6 +719,8 @@
       if (alertBox && alertTitle && alertSub) {
         alertTitle.textContent = '✅ ' + label + ' 完成！';
         alertSub.textContent = '本次已累計 +' + addMin + ' 分鐘';
+        alertBox.classList.remove('show');
+        void alertBox.offsetWidth;
         alertBox.classList.add('show');
         doneAlertTimeout = setTimeout(function () {
           dismissCompletionAlert();
@@ -994,12 +1068,11 @@
       const startedAtMs = Date.now();
       const endAtMs = startedAtMs + totalSeconds * 1000;
       activeTimer = { minutes: minutes, label: label, startedAtMs: startedAtMs, endAtMs: endAtMs };
+      resetCountdownVisual();
 
       setTimerButtonsDisabled(true);
       document.getElementById('timerBox').classList.add('active');
-      document.getElementById('timerLabel').textContent = '⏳ 正在進行：' + label + '（' + minutes + ' 分鐘）';
-      document.getElementById('timerClock').textContent = formatClock(totalSeconds);
-      document.title = '(' + formatClock(totalSeconds) + ') ' + label;
+      updateCountdownDisplay(totalSeconds, activeTimer);
       addLog('⏱️ 開始 ' + minutes + ' 分鐘伸展計時（' + label + '），計時期間暫停推播' + (soundEnabled ? '' : '［靜音］'));
 
       notifyGasAction('action=start');
@@ -1013,6 +1086,7 @@
           countdownInterval = null;
           const finished = activeTimer;
           activeTimer = null;
+          resetCountdownVisual();
           document.getElementById('timerBox').classList.remove('active');
           setTimerButtonsDisabled(false);
           playCompletionChime();
@@ -1020,9 +1094,7 @@
           triggerVisualCompletionAlert(finished.minutes, finished.label);
           completeStretchTimer(finished.minutes, finished.label, { partial: false });
         } else {
-          const clockStr = formatClock(remainSec);
-          document.getElementById('timerClock').textContent = clockStr;
-          document.title = '(' + clockStr + ') ' + activeTimer.label;
+          updateCountdownDisplay(remainSec, activeTimer);
         }
       }, 250);
     }
@@ -1036,6 +1108,7 @@
 
       const current = activeTimer;
       activeTimer = null;
+      resetCountdownVisual();
       document.getElementById('timerBox').classList.remove('active');
       setTimerButtonsDisabled(false);
       document.title = BASE_PAGE_TITLE;
