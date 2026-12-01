@@ -239,6 +239,7 @@
       margin-bottom: 14px;
       font-weight: 700;
       line-height: 1.5;
+      text-align: center;
     }
     .celebration-banner.midway {
       display: block;
@@ -248,18 +249,18 @@
     }
     .celebration-banner.goal {
       display: block;
-      background: linear-gradient(135deg, #fdf4ff 0%, #fff1f2 100%);
-      border: 1px solid #f0abfc;
-      color: #9d174d;
+      background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+      border: 2px solid #fb7185;
+      color: #be123c;
+    }
+    .celebration-badge-img {
+      font-size: 2.2rem;
+      line-height: 1.2;
+      margin-bottom: 4px;
     }
     .celebration-title {
-      font-size: 1rem;
-      font-weight: 800;
-      margin-bottom: 2px;
-    }
-    .celebration-sub {
-      font-size: 0.88rem;
-      font-weight: 600;
+      font-size: 1.15rem;
+      font-weight: 900;
     }
     .guard-box {
       background: #f0fdf4;
@@ -332,7 +333,7 @@
       <div class="card">
         <h2 class="card-title">🏃 起身伸展計時打卡</h2>
         <div class="tip-box">
-          ⏰ <strong>按下即開始倒數：</strong>恭喜達成今日60分鐘伸展目標!
+          ⏰ <strong>按下即開始到數：</strong>時間到響鈴提示(左上角可關)，中途取消採計整分。
         </div>
 
         <div id="timerBox" class="timer-box">
@@ -384,8 +385,8 @@
         <div id="progressText" class="progress-text">0%（還差 60 分鐘）</div>
 
         <div id="celebrationBanner" class="celebration-banner">
+          <div id="celebrationBadge" class="celebration-badge-img"></div>
           <div id="celebrationTitle" class="celebration-title"></div>
-          <div id="celebrationSub" class="celebration-sub"></div>
         </div>
 
         <div class="guard-box">
@@ -658,22 +659,21 @@
 
     function renderCelebrationBanner(minutes) {
       const banner = document.getElementById('celebrationBanner');
+      const badgeEl = document.getElementById('celebrationBadge');
       const titleEl = document.getElementById('celebrationTitle');
-      const subEl = document.getElementById('celebrationSub');
 
       banner.className = 'celebration-banner';
+      badgeEl.textContent = '';
+      titleEl.textContent = '';
+
       if (minutes >= 60) {
-        const extra = minutes - 60;
         banner.classList.add('goal');
-        titleEl.textContent = '🎉 恭喜達成今日 60 分鐘伸展目標！';
-        subEl.textContent = extra > 0
-          ? `目前累計 ${minutes} 分鐘（已超出 60 分鐘 +${extra} 分鐘），紫色區段持續延伸中！`
-          : '今天已經完整累積 60 分鐘，身體一定舒展許多，繼續保持！';
+        badgeEl.textContent = '🎊🏆🎉';
+        titleEl.textContent = '恭喜達標';
       } else if (minutes >= 30) {
-        const remain = 60 - minutes;
         banner.classList.add('midway');
-        titleEl.textContent = '👏 恭喜跨過 30 分鐘半程里程碑，加油！';
-        subEl.textContent = `已完成 ${minutes} 分鐘，距離 60 分鐘目標只剩 ${remain} 分鐘，再接再厲！`;
+        badgeEl.textContent = '👏💪';
+        titleEl.textContent = '半程 30 分鐘，加油！';
       }
     }
 
