@@ -313,48 +313,116 @@
   </div>
 
   <script>
-    // ====== 1. 已設定正式 Google Apps Script 部署網址 ======
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbyCwRHEJ0trCfAumofkrU3JzG1zI_1R769F4-iOy2eH5k7kzy_zrXJwcZ7iqLDdastt/exec';
     const MQTT_TOPIC = 'stretch_tracker/home_sos_alert_9527/sync';
     const DAILY_GOAL_MINUTES = 60;
 
     let mqttClient = null;
     let countdownInterval = null;
+    let keepAliveInterval = null;
     let activeTimer = null;
     let audioCtx = null;
+    let pendingChimeAfterWake = false;
+    let lastLocalUpdateMs = 0;
 
-    function playCompletionChime() {
+    async function ensureAudioReady() {
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        if (!audioCtx) audioCtx = new AudioContextClass();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (!AudioContextClass) return null;
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+          await audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
 
-        // 播放清脆的三連音提示（C5 -> E5 -> G5）
-        const notes = [523.25, 659.25, 783.99];
+    function pulseKeepAlive() {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const now = audioCtx.currentTime;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(120, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.04);
+      } catch (e) {}
+    }
+
+    function startAudioKeepAlive() {
+      stopAudioKeepAlive();
+      pulseKeepAlive();
+      keepAliveInterval = setInterval(async () => {
+        const ctx = await ensureAudioReady();
+        if (ctx && ctx.state === 'running') {
+          pulseKeepAlive();
+        }
+      }, 8000);
+    }
+
+    function stopAudioKeepAlive() {
+      if (keepAliveInterval) {
+        clearInterval(keepAliveInterval);
+        keepAliveInterval = null;
+      }
+    }
+
+    async function playCompletionChime() {
+      try {
+        const ctx = await ensureAudioReady();
+        if (!ctx) {
+          addLog('🔇 此瀏覽器不支援網頁音效');
+          return;
+        }
+
+        if (ctx.state !== 'running') {
+          pendingChimeAfterWake = true;
+          addLog('🔔 時間到！請點擊螢幕或切回畫面以喚醒響鈴');
+          return;
+        }
+
+        pendingChimeAfterWake = false;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        const baseTime = ctx.currentTime + 0.05;
+
         notes.forEach((freq, idx) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          const startTime = audioCtx.currentTime + idx * 0.18;
-          const duration = 0.28;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const startTime = baseTime + idx * 0.2;
+          const duration = 0.34;
 
-          osc.type = 'sine';
+          osc.type = 'triangle';
           osc.frequency.setValueAtTime(freq, startTime);
 
           gain.gain.setValueAtTime(0.001, startTime);
-          gain.gain.exponentialRampToValueAtTime(0.25, startTime + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.45, startTime + 0.03);
           gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
 
           osc.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(ctx.destination);
 
           osc.start(startTime);
-          osc.stop(startTime + duration + 0.02);
+          osc.stop(startTime + duration + 0.03);
         });
       } catch (e) {
-        addLog('🔇 瀏覽器阻擋了音效播放，請確認裝置音量');
+        pendingChimeAfterWake = true;
+        addLog('🔇 音效播放受限，請確認 iPhone 媒體音量與靜音開關');
       }
     }
+
+    document.addEventListener('visibilitychange', async () => {
+      if (!document.hidden && pendingChimeAfterWake) {
+        await playCompletionChime();
+      }
+    });
 
     function getTodayKey() {
       const now = new Date();
@@ -479,16 +547,12 @@
       startStretchTimer(mins, `自訂運動 ${mins} 分鐘`);
     }
 
-    function startStretchTimer(minutes, label) {
+    async function startStretchTimer(minutes, label) {
       if (countdownInterval) clearInterval(countdownInterval);
+      pendingChimeAfterWake = false;
 
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass && !audioCtx) {
-        audioCtx = new AudioContextClass();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
+      await ensureAudioReady();
+      startAudioKeepAlive();
 
       const totalSeconds = minutes * 60;
       const endAtMs = Date.now() + totalSeconds * 1000;
@@ -500,7 +564,7 @@
       document.getElementById('timerClock').textContent = formatClock(totalSeconds);
       addLog(`⏱️ 開始 ${minutes} 分鐘伸展計時（${label}）`);
 
-      countdownInterval = setInterval(() => {
+      countdownInterval = setInterval(async () => {
         if (!activeTimer) return;
         const remainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
 
@@ -511,7 +575,8 @@
           activeTimer = null;
           document.getElementById('timerBox').classList.remove('active');
           setTimerButtonsDisabled(false);
-          playCompletionChime();
+          await playCompletionChime();
+          stopAudioKeepAlive();
           completeStretchTimer(finished.minutes, finished.label);
         } else {
           document.getElementById('timerClock').textContent = formatClock(remainSec);
@@ -524,6 +589,8 @@
         clearInterval(countdownInterval);
         countdownInterval = null;
       }
+      stopAudioKeepAlive();
+      pendingChimeAfterWake = false;
       if (activeTimer) {
         addLog(`⏹️ 已取消 ${activeTimer.minutes} 分鐘計時，未計入累計`);
         activeTimer = null;
@@ -533,30 +600,32 @@
     }
 
     async function completeStretchTimer(addMin, label) {
+      const state = loadState();
+      const prevMinutes = state.minutes;
+      const newMinutes = state.minutes + addMin;
+      const newSessions = state.sessions + 1;
+      const nowStr = formatTime();
+      const lastText = `最近一次：${label} +${addMin} 分鐘（${nowStr}，累計 ${newMinutes} 分鐘 / ${newSessions} 次）`;
+
+      lastLocalUpdateMs = Date.now();
+      saveState(newMinutes, newSessions, lastText);
+      renderUI();
+      addLog(`🔔 計時完成！已累計 +${addMin} 分鐘，今日共 ${newMinutes}/60 分鐘`);
+
+      [20, 40, 60].forEach(milestone => {
+        if (prevMinutes < milestone && newMinutes >= milestone) {
+          addLog(`🌈 達成 ${milestone} 分鐘里程碑，進度條已切換新色彩！`);
+        }
+      });
+
       try {
-        const state = loadState();
-        const prevMinutes = state.minutes;
-        const newMinutes = state.minutes + addMin;
-        const newSessions = state.sessions + 1;
-        const nowStr = formatTime();
-        const lastText = `最近一次：${label} +${addMin} 分鐘（${nowStr}，累計 ${newMinutes} 分鐘 / ${newSessions} 次）`;
-
-        saveState(newMinutes, newSessions, lastText);
-        renderUI();
-        addLog(`🔔 計時完成！已累計 +${addMin} 分鐘，今日共 ${newMinutes}/60 分鐘`);
-
-        [20, 40, 60].forEach(milestone => {
-          if (prevMinutes < milestone && newMinutes >= milestone) {
-            addLog(`🌈 達成 ${milestone} 分鐘里程碑，進度條已切換新色彩！`);
-          }
-        });
-
         if (mqttClient && mqttClient.connected) {
           mqttClient.publish(MQTT_TOPIC, JSON.stringify({
             day: getTodayKey(),
             minutes: newMinutes,
             sessions: newSessions,
-            lastText: lastText
+            lastText: lastText,
+            updatedAt: lastLocalUpdateMs
           }), { retain: true });
         }
 
@@ -572,6 +641,7 @@
 
     function resetToday() {
       if (!confirm('確定要將今日累計分鐘數歸零嗎？')) return;
+      lastLocalUpdateMs = Date.now();
       saveState(0, 0, '');
       renderUI();
       addLog('🔄 今日伸展分鐘數已手動歸零');
@@ -581,7 +651,8 @@
           day: getTodayKey(),
           minutes: 0,
           sessions: 0,
-          lastText: ''
+          lastText: '',
+          updatedAt: lastLocalUpdateMs
         }), { retain: true });
       }
     }
@@ -601,6 +672,13 @@
         try {
           const data = JSON.parse(message.toString());
           if (data.day === getTodayKey() && typeof data.minutes === 'number') {
+            if (typeof data.updatedAt === 'number' && data.updatedAt < lastLocalUpdateMs) {
+              return;
+            }
+            const current = loadState();
+            if (data.minutes < current.minutes && (Date.now() - lastLocalUpdateMs) < 10000) {
+              return;
+            }
             saveState(data.minutes, data.sessions || 0, data.lastText || '');
             renderUI();
           }
