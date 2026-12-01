@@ -445,7 +445,7 @@
       <div id="timerCard" class="card">
         <h2 class="card-title">🏃 起身伸展計時打卡</h2>
         <div class="tip-box">
-          ⏰ <strong>按下即開始倒數：</strong>時間到響鈴提示，響音可關。
+          ⏰ <strong>按下即開始倒數：</strong>時間到響鈴提示，關閉響鈴則有閃爍畫面提醒。
         </div>
 
         <div id="timerBox" class="timer-box">
@@ -738,7 +738,7 @@
         addLog('🔔 已開啟計時結束響鈴');
       } else {
         stopAudioKeepAlive();
-        addLog('🔕 已切換為靜音模式（時間到以畫面閃爍＋完成提示框＋分頁標題提醒）');
+        addLog('🔕 已切換為靜音模式（時間到以閃爍畫面提醒）');
       }
     }
 
