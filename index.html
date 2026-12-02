@@ -145,6 +145,10 @@
       color: #0f172a;
       background: #f8fafc;
     }
+    .field-group select:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     .settings-btn-row {
       display: flex;
       gap: 10px;
@@ -598,16 +602,45 @@
     <div id="settingsDrawer" class="settings-drawer">
       <div class="settings-title">👤 個人專屬頻道與手機推播設定</div>
       <p class="settings-desc">
-        設定專屬代號後，您的每日進度與手機推播皆完全獨立。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
+        設定專屬代號與提醒節奏後，您的每日進度與手機推播皆完全獨立。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
       </p>
       <div class="settings-grid">
         <div class="field-group">
           <label for="cfgUserId">專屬空間代碼（英數字，如 wang888）</label>
-          <input id="cfgUserId" type="text" placeholder="default" maxlength="32" />
+          <input id="cfgUserId" type="text" placeholder="例如：wang888" maxlength="32" />
         </div>
         <div class="field-group">
           <label for="cfgUserName">您的稱呼（推播時顯示）</label>
           <input id="cfgUserName" type="text" placeholder="例如：王大哥" maxlength="20" />
+        </div>
+        <div class="field-group">
+          <label for="cfgCycleMinutes">久坐提醒間隔</label>
+          <select id="cfgCycleMinutes">
+            <option value="20">每 20 分鐘提醒一次</option>
+            <option value="30" selected>每 30 分鐘提醒一次（預設）</option>
+            <option value="40">每 40 分鐘提醒一次</option>
+            <option value="45">每 45 分鐘提醒一次</option>
+            <option value="60">每 60 分鐘提醒一次</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="cfgMaxReminders">未打卡最多提醒次數</label>
+          <select id="cfgMaxReminders" onchange="updateRetrySelectState()">
+            <option value="1">僅提醒 1 次（不追擊）</option>
+            <option value="2">最多 2 次（主提醒＋1 次追擊）</option>
+            <option value="3" selected>最多 3 次（主提醒＋2 次追擊，預設）</option>
+            <option value="4">最多 4 次（主提醒＋3 次追擊）</option>
+            <option value="5">最多 5 次（主提醒＋4 次追擊）</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="cfgRetryInterval">未打卡追擊間隔</label>
+          <select id="cfgRetryInterval">
+            <option value="3">每隔 3 分鐘追擊一次</option>
+            <option value="5" selected>每隔 5 分鐘追擊一次（預設）</option>
+            <option value="10">每隔 10 分鐘追擊一次</option>
+            <option value="15">每隔 15 分鐘追擊一次</option>
+          </select>
         </div>
         <div class="field-group">
           <label for="cfgPushType">手機推播方式</label>
@@ -726,6 +759,9 @@
     let userProfile = {
       userId: 'default',
       name: '',
+      cycleMinutes: 30,
+      maxReminders: 3,
+      retryInterval: 5,
       pushType: 'bark',
       pushTarget: DEFAULT_OWNER_BARK_KEY
     };
@@ -755,24 +791,51 @@
     function initUserProfile() {
       const params = new URLSearchParams(window.location.search);
       const urlUser = params.get('user') ? sanitizeUserId(params.get('user')) : '';
+      let hasSavedProfile = false;
 
       try {
         const savedRaw = localStorage.getItem('stretch_user_profile_v1');
         if (savedRaw) {
           const parsed = JSON.parse(savedRaw);
           if (parsed && parsed.userId) {
-            userProfile = parsed;
+            userProfile = {
+              userId: parsed.userId,
+              name: parsed.name || '',
+              cycleMinutes: parseInt(parsed.cycleMinutes || '30', 10) || 30,
+              maxReminders: parseInt(parsed.maxReminders || '3', 10) || 3,
+              retryInterval: parseInt(parsed.retryInterval || '5', 10) || 5,
+              pushType: parsed.pushType || 'bark',
+              pushTarget: parsed.pushTarget || ''
+            };
+            hasSavedProfile = true;
           }
         }
       } catch (e) {}
 
-      if (urlUser && urlUser !== userProfile.userId) {
+      if (urlUser) {
         userProfile = {
           userId: urlUser,
-          name: params.get('name') || urlUser,
-          pushType: 'bark',
+          name: params.get('name') || (urlUser === 'default' ? '' : urlUser),
+          cycleMinutes: parseInt(params.get('cycle') || '30', 10) || 30,
+          maxReminders: parseInt(params.get('max') || '3', 10) || 3,
+          retryInterval: parseInt(params.get('retry') || '5', 10) || 5,
+          pushType: urlUser === 'default' ? 'bark' : 'none',
           pushTarget: urlUser === 'default' ? DEFAULT_OWNER_BARK_KEY : ''
         };
+      } else if (!hasSavedProfile) {
+        const randId = 'guest_' + Math.random().toString(36).substring(2, 6);
+        userProfile = {
+          userId: randId,
+          name: '',
+          cycleMinutes: 30,
+          maxReminders: 3,
+          retryInterval: 5,
+          pushType: 'none',
+          pushTarget: ''
+        };
+        try {
+          localStorage.setItem('stretch_user_profile_v1', JSON.stringify(userProfile));
+        } catch (e) {}
       }
 
       syncProfileUI();
@@ -789,18 +852,36 @@
       return userProfile.userId === 'default' ? 'stretch_' : ('stretch_' + userProfile.userId + '_');
     }
 
+    function updateRetrySelectState() {
+      const maxEl = document.getElementById('cfgMaxReminders');
+      const retryEl = document.getElementById('cfgRetryInterval');
+      if (!maxEl || !retryEl) return;
+      retryEl.disabled = (parseInt(maxEl.value || '3', 10) <= 1);
+    }
+
     function syncProfileUI() {
       const idEl = document.getElementById('cfgUserId');
       const nameEl = document.getElementById('cfgUserName');
+      const cycleEl = document.getElementById('cfgCycleMinutes');
+      const maxEl = document.getElementById('cfgMaxReminders');
+      const retryEl = document.getElementById('cfgRetryInterval');
       const typeEl = document.getElementById('cfgPushType');
       const targetEl = document.getElementById('cfgPushTarget');
       const subEl = document.getElementById('headerSubText');
       const guardEl = document.getElementById('guardTitle');
 
+      const cycleVal = userProfile.cycleMinutes || 30;
+      const maxVal = userProfile.maxReminders || 3;
+      const retryVal = userProfile.retryInterval || 5;
+
       if (idEl) idEl.value = userProfile.userId;
       if (nameEl) nameEl.value = userProfile.name || '';
+      if (cycleEl) cycleEl.value = String(cycleVal);
+      if (maxEl) maxEl.value = String(maxVal);
+      if (retryEl) retryEl.value = String(retryVal);
       if (typeEl) typeEl.value = userProfile.pushType || 'bark';
       if (targetEl) targetEl.value = userProfile.pushTarget || '';
+      updateRetrySelectState();
       updatePushPlaceholder();
 
       const displayLabel = userProfile.name
@@ -813,7 +894,10 @@
         if (userProfile.pushType === 'none' || !userProfile.pushTarget) {
           guardEl.textContent = 'ℹ️ 網頁獨立計時模式（未綁定手機推播）';
         } else {
-          guardEl.textContent = '✅ 雲端延遲守護已啟用（' + userProfile.pushType.toUpperCase() + ' 推播）';
+          const ruleTxt = maxVal === 1
+            ? ('每 ' + cycleVal + ' 分鐘提醒 1 次')
+            : ('每 ' + cycleVal + ' 分鐘・最多 ' + maxVal + ' 次（隔 ' + retryVal + ' 分）');
+          guardEl.textContent = '✅ 雲端守護已啟用（' + ruleTxt + '・' + userProfile.pushType.toUpperCase() + '）';
         }
       }
     }
@@ -851,6 +935,9 @@
       const prevUserId = userProfile.userId;
       const newUserId = sanitizeUserId(document.getElementById('cfgUserId').value);
       const newName = document.getElementById('cfgUserName').value.trim();
+      const newCycleMinutes = parseInt(document.getElementById('cfgCycleMinutes').value || '30', 10) || 30;
+      const newMaxReminders = parseInt(document.getElementById('cfgMaxReminders').value || '3', 10) || 3;
+      const newRetryInterval = parseInt(document.getElementById('cfgRetryInterval').value || '5', 10) || 5;
       const newPushType = document.getElementById('cfgPushType').value;
       const newPushTarget = document.getElementById('cfgPushTarget').value.trim();
 
@@ -862,6 +949,9 @@
       userProfile = {
         userId: newUserId,
         name: newName,
+        cycleMinutes: newCycleMinutes,
+        maxReminders: newMaxReminders,
+        retryInterval: newRetryInterval,
         pushType: newPushType,
         pushTarget: newPushTarget
       };
@@ -870,7 +960,7 @@
         localStorage.setItem('stretch_user_profile_v1', JSON.stringify(userProfile));
       } catch (e) {}
 
-      const newUrl = window.location.pathname + (newUserId !== 'default' ? ('?user=' + encodeURIComponent(newUserId)) : '');
+      const newUrl = window.location.pathname + '?user=' + encodeURIComponent(newUserId);
       window.history.replaceState({}, '', newUrl);
 
       syncProfileUI();
@@ -882,17 +972,20 @@
 
       const qs = 'action=register&userId=' + encodeURIComponent(newUserId) +
         '&name=' + encodeURIComponent(newName || newUserId) +
+        '&cycleMinutes=' + encodeURIComponent(newCycleMinutes) +
+        '&maxReminders=' + encodeURIComponent(newMaxReminders) +
+        '&retryInterval=' + encodeURIComponent(newRetryInterval) +
         '&pushType=' + encodeURIComponent(newPushType) +
         '&pushTarget=' + encodeURIComponent(newPushTarget) +
         (sendTest ? '&test=1' : '');
       await notifyGasAction(qs);
-      addLog('👤 已儲存個人設定（空間：' + newUserId + '）' + (sendTest && newPushType !== 'none' ? '，並已發送測試推播' : ''));
+      addLog('👤 已儲存設定（空間：' + newUserId + '，每 ' + newCycleMinutes + ' 分鐘、最多 ' + newMaxReminders + ' 次）' + (sendTest && newPushType !== 'none' ? '，已發送測試推播' : ''));
     }
 
     function copyShareUrl() {
       const uid = sanitizeUserId(document.getElementById('cfgUserId').value || userProfile.userId);
       const base = window.location.origin + window.location.pathname;
-      const shareUrl = uid === 'default' ? base : (base + '?user=' + encodeURIComponent(uid));
+      const shareUrl = base + '?user=' + encodeURIComponent(uid);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(shareUrl).then(function () {
           alert('已複製專屬網址：\n' + shareUrl + '\n\n傳給親友或存到手機桌面即可直接使用！');
