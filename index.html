@@ -128,6 +128,63 @@
       gap: 12px;
       margin-bottom: 14px;
     }
+    .optional-toggle-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+      margin-bottom: 12px;
+      text-align: left;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .optional-toggle-bar:hover {
+      background: #e2e8f0;
+    }
+    .optional-toggle-bar.open {
+      background: #eef2ff;
+      border-color: #a5b4fc;
+      color: #312e81;
+    }
+    .optional-arrow {
+      display: inline-block;
+      font-size: 0.95rem;
+      transition: transform 0.2s ease;
+      margin-right: 6px;
+    }
+    .optional-toggle-bar.open .optional-arrow {
+      transform: rotate(90deg);
+    }
+    .optional-hint {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #64748b;
+    }
+    .optional-panel {
+      display: none;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .optional-panel.open {
+      display: block;
+    }
+    .optional-panel .settings-grid {
+      margin-bottom: 0;
+    }
+    .optional-panel .field-group input,
+    .optional-panel .field-group select {
+      background: #ffffff;
+    }
     .field-group label {
       display: block;
       font-size: 0.84rem;
@@ -602,7 +659,7 @@
     <div id="settingsDrawer" class="settings-drawer">
       <div class="settings-title">👤 個人專屬頻道與手機推播設定</div>
       <p class="settings-desc">
-        標有 <strong>🔴</strong> 為必填項目，其餘選填項目若未調整則自動套用預設值。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
+        先完成前 3 項 <strong>🔴 必填</strong>即可啟用；若想自訂稱呼、提醒分鐘或追蹤次數，再點下方箭頭展開。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
       </p>
       <div class="settings-grid">
         <div class="field-group">
@@ -621,40 +678,51 @@
           <label id="cfgPushTargetLabel" for="cfgPushTarget">🔴 Bark Key 或 ntfy 頻道名稱</label>
           <input id="cfgPushTarget" type="text" placeholder="貼上您的 Bark Key" />
         </div>
-        <div class="field-group">
-          <label for="cfgUserName">您的稱呼（推播時顯示，可留空）</label>
-          <input id="cfgUserName" type="text" placeholder="例如：王大哥" maxlength="20" />
-        </div>
-        <div class="field-group">
-          <label for="cfgCycleMinutes">久坐提醒間隔</label>
-          <select id="cfgCycleMinutes">
-            <option value="20">每 20 分鐘提醒一次</option>
-            <option value="30" selected>每 30 分鐘提醒一次（預設）</option>
-            <option value="40">每 40 分鐘提醒一次</option>
-            <option value="45">每 45 分鐘提醒一次</option>
-            <option value="60">每 60 分鐘提醒一次</option>
-          </select>
-        </div>
-        <div class="field-group">
-          <label for="cfgMaxReminders">未打卡最多提醒次數</label>
-          <select id="cfgMaxReminders" onchange="updateRetrySelectState()">
-            <option value="1">僅提醒 1 次（不追蹤）</option>
-            <option value="2">最多 2 次（主提醒＋1 次追蹤）</option>
-            <option value="3" selected>最多 3 次（主提醒＋2 次追蹤，預設）</option>
-            <option value="4">最多 4 次（主提醒＋3 次追蹤）</option>
-            <option value="5">最多 5 次（主提醒＋4 次追蹤）</option>
-          </select>
-        </div>
-        <div class="field-group">
-          <label for="cfgRetryInterval">未打卡追蹤間隔</label>
-          <select id="cfgRetryInterval">
-            <option value="3">每隔 3 分鐘追蹤一次</option>
-            <option value="5" selected>每隔 5 分鐘追蹤一次（預設）</option>
-            <option value="10">每隔 10 分鐘追蹤一次</option>
-            <option value="15">每隔 15 分鐘追蹤一次</option>
-          </select>
+      </div>
+
+      <button id="optionalToggleBtn" type="button" class="optional-toggle-bar" onclick="toggleOptionalPanel()">
+        <span><span class="optional-arrow">▸</span>進階／選填設定（稱呼、提醒間隔與追蹤次數）</span>
+        <span class="optional-hint">預設 30 分・3 次・隔 5 分</span>
+      </button>
+
+      <div id="optionalPanel" class="optional-panel">
+        <div class="settings-grid">
+          <div class="field-group">
+            <label for="cfgUserName">您的稱呼（推播時顯示，可留空）</label>
+            <input id="cfgUserName" type="text" placeholder="例如：王大哥" maxlength="20" />
+          </div>
+          <div class="field-group">
+            <label for="cfgCycleMinutes">久坐提醒間隔</label>
+            <select id="cfgCycleMinutes">
+              <option value="20">每 20 分鐘提醒一次</option>
+              <option value="30" selected>每 30 分鐘提醒一次（預設）</option>
+              <option value="40">每 40 分鐘提醒一次</option>
+              <option value="45">每 45 分鐘提醒一次</option>
+              <option value="60">每 60 分鐘提醒一次</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="cfgMaxReminders">未打卡最多提醒次數</label>
+            <select id="cfgMaxReminders" onchange="updateRetrySelectState()">
+              <option value="1">僅提醒 1 次（不追蹤）</option>
+              <option value="2">最多 2 次（主提醒＋1 次追蹤）</option>
+              <option value="3" selected>最多 3 次（主提醒＋2 次追蹤，預設）</option>
+              <option value="4">最多 4 次（主提醒＋3 次追蹤）</option>
+              <option value="5">最多 5 次（主提醒＋4 次追蹤）</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="cfgRetryInterval">未打卡追蹤間隔</label>
+            <select id="cfgRetryInterval">
+              <option value="3">每隔 3 分鐘追蹤一次</option>
+              <option value="5" selected>每隔 5 分鐘追蹤一次（預設）</option>
+              <option value="10">每隔 10 分鐘追蹤一次</option>
+              <option value="15">每隔 15 分鐘追蹤一次</option>
+            </select>
+          </div>
         </div>
       </div>
+
       <div class="settings-btn-row">
         <button type="button" class="btn-save-profile" onclick="saveProfileSettings(true)">💾 儲存並發送測試通知</button>
         <button type="button" class="btn-copy-link" onclick="copyShareUrl()">🔗 複製我的專屬網址</button>
@@ -850,6 +918,14 @@
 
     function getStoragePrefix() {
       return userProfile.userId === 'default' ? 'stretch_' : ('stretch_' + userProfile.userId + '_');
+    }
+
+    function toggleOptionalPanel() {
+      const panel = document.getElementById('optionalPanel');
+      const btn = document.getElementById('optionalToggleBtn');
+      if (!panel || !btn) return;
+      const isOpen = panel.classList.toggle('open');
+      btn.classList.toggle('open', isOpen);
     }
 
     function updateRetrySelectState() {
