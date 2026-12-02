@@ -124,7 +124,7 @@
     }
     .settings-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 12px;
       margin-bottom: 14px;
     }
@@ -145,7 +145,7 @@
       color: #0f172a;
       background: #f8fafc;
     }
-    .field-group select:disabled {
+    .field-group select:disabled, .field-group input:disabled {
       opacity: 0.55;
       cursor: not-allowed;
     }
@@ -602,15 +602,27 @@
     <div id="settingsDrawer" class="settings-drawer">
       <div class="settings-title">👤 個人專屬頻道與手機推播設定</div>
       <p class="settings-desc">
-        設定專屬代號與提醒節奏後，您的每日進度與手機推播皆完全獨立。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
+        標有 <strong>🔴</strong> 為必填項目，其餘選填項目若未調整則自動套用預設值。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
       </p>
       <div class="settings-grid">
         <div class="field-group">
-          <label for="cfgUserId">專屬空間代碼（英數字，如 wang888）</label>
+          <label for="cfgUserId">🔴 專屬空間代碼（英數字，如 wang888）</label>
           <input id="cfgUserId" type="text" placeholder="例如：wang888" maxlength="32" />
         </div>
         <div class="field-group">
-          <label for="cfgUserName">您的稱呼（推播時顯示）</label>
+          <label for="cfgPushType">🔴 手機推播方式</label>
+          <select id="cfgPushType" onchange="updatePushPlaceholder()">
+            <option value="bark">iPhone 推播（Bark Key）</option>
+            <option value="ntfy">Android 推播（ntfy 頻道）</option>
+            <option value="none">僅使用網頁計時（不需手機推播）</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label id="cfgPushTargetLabel" for="cfgPushTarget">🔴 Bark Key 或 ntfy 頻道名稱</label>
+          <input id="cfgPushTarget" type="text" placeholder="貼上您的 Bark Key" />
+        </div>
+        <div class="field-group">
+          <label for="cfgUserName">您的稱呼（推播時顯示，可留空）</label>
           <input id="cfgUserName" type="text" placeholder="例如：王大哥" maxlength="20" />
         </div>
         <div class="field-group">
@@ -626,33 +638,21 @@
         <div class="field-group">
           <label for="cfgMaxReminders">未打卡最多提醒次數</label>
           <select id="cfgMaxReminders" onchange="updateRetrySelectState()">
-            <option value="1">僅提醒 1 次（不追擊）</option>
-            <option value="2">最多 2 次（主提醒＋1 次追擊）</option>
-            <option value="3" selected>最多 3 次（主提醒＋2 次追擊，預設）</option>
-            <option value="4">最多 4 次（主提醒＋3 次追擊）</option>
-            <option value="5">最多 5 次（主提醒＋4 次追擊）</option>
+            <option value="1">僅提醒 1 次（不追蹤）</option>
+            <option value="2">最多 2 次（主提醒＋1 次追蹤）</option>
+            <option value="3" selected>最多 3 次（主提醒＋2 次追蹤，預設）</option>
+            <option value="4">最多 4 次（主提醒＋3 次追蹤）</option>
+            <option value="5">最多 5 次（主提醒＋4 次追蹤）</option>
           </select>
         </div>
         <div class="field-group">
-          <label for="cfgRetryInterval">未打卡追擊間隔</label>
+          <label for="cfgRetryInterval">未打卡追蹤間隔</label>
           <select id="cfgRetryInterval">
-            <option value="3">每隔 3 分鐘追擊一次</option>
-            <option value="5" selected>每隔 5 分鐘追擊一次（預設）</option>
-            <option value="10">每隔 10 分鐘追擊一次</option>
-            <option value="15">每隔 15 分鐘追擊一次</option>
+            <option value="3">每隔 3 分鐘追蹤一次</option>
+            <option value="5" selected>每隔 5 分鐘追蹤一次（預設）</option>
+            <option value="10">每隔 10 分鐘追蹤一次</option>
+            <option value="15">每隔 15 分鐘追蹤一次</option>
           </select>
-        </div>
-        <div class="field-group">
-          <label for="cfgPushType">手機推播方式</label>
-          <select id="cfgPushType" onchange="updatePushPlaceholder()">
-            <option value="bark">iPhone 推播（Bark Key）</option>
-            <option value="ntfy">Android 推播（ntfy 頻道）</option>
-            <option value="none">僅使用網頁計時（不需手機推播）</option>
-          </select>
-        </div>
-        <div class="field-group">
-          <label id="cfgPushTargetLabel" for="cfgPushTarget">Bark Key 或 ntfy 頻道名稱</label>
-          <input id="cfgPushTarget" type="text" placeholder="貼上您的 Bark Key" />
         </div>
       </div>
       <div class="settings-btn-row">
@@ -909,11 +909,11 @@
       if (!typeEl || !targetEl || !labelEl) return;
 
       if (typeEl.value === 'bark') {
-        labelEl.textContent = 'iPhone Bark Key（從 Bark App 複製）';
+        labelEl.textContent = '🔴 iPhone Bark Key（從 Bark App 複製）';
         targetEl.placeholder = '貼上您的 Bark Key';
         targetEl.disabled = false;
       } else if (typeEl.value === 'ntfy') {
-        labelEl.textContent = 'Android ntfy 訂閱頻道名稱';
+        labelEl.textContent = '🔴 Android ntfy 訂閱頻道名稱';
         targetEl.placeholder = '例如：stretch_wang_888';
         targetEl.disabled = false;
       } else {
