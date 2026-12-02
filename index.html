@@ -39,7 +39,7 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     .header-title {
       font-size: 1.35rem;
@@ -55,7 +55,7 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
       margin-left: auto;
       justify-content: flex-end;
@@ -66,7 +66,7 @@
         justify-content: flex-end;
       }
     }
-    .bell-btn {
+    .bell-btn, .settings-btn {
       border: 1px solid #cbd5e1;
       background: #f8fafc;
       color: #0f172a;
@@ -75,6 +75,11 @@
       font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
+    }
+    .settings-btn.active {
+      background: #e0e7ff;
+      border-color: #6366f1;
+      color: #3730a3;
     }
     .bell-btn.muted {
       background: #fef3c7;
@@ -92,6 +97,78 @@
     .status-pill.offline {
       background: #fee2e2;
       color: #b91c1c;
+    }
+    .settings-drawer {
+      display: none;
+      background: #ffffff;
+      border: 2px solid #c7d2fe;
+      border-radius: 18px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 28px rgba(79, 70, 229, 0.08);
+    }
+    .settings-drawer.open {
+      display: block;
+    }
+    .settings-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #1e1b4b;
+      margin: 0 0 6px 0;
+    }
+    .settings-desc {
+      font-size: 0.86rem;
+      color: #475569;
+      margin: 0 0 14px 0;
+      line-height: 1.5;
+    }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .field-group label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+    .field-group input, .field-group select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: #0f172a;
+      background: #f8fafc;
+    }
+    .settings-btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-save-profile {
+      background: #4f46e5;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-copy-link {
+      background: #0d9488;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
     }
     .grid {
       display: grid;
@@ -505,13 +582,49 @@
     <div class="header-card">
       <div>
         <h1 class="header-title">🧘 久坐起身運動伸展追蹤看板</h1>
-        <p class="header-sub">推播頻道：home_sos_alert_9527 ｜ 每日目標：60 分鐘伸展</p>
+        <p id="headerSubText" class="header-sub">專屬空間：default ｜ 每日目標：60 分鐘伸展</p>
       </div>
       <div class="header-actions">
+        <button id="settingsToggleBtn" type="button" class="settings-btn" onclick="toggleSettingsDrawer()">
+          ⚙️ 個人設定
+        </button>
         <button id="bellToggleBtn" type="button" class="bell-btn" onclick="toggleSoundEnabled()">
           🔔 響鈴：開
         </button>
         <div id="mqttStatus" class="status-pill">連線中...</div>
+      </div>
+    </div>
+
+    <div id="settingsDrawer" class="settings-drawer">
+      <div class="settings-title">👤 個人專屬頻道與手機推播設定</div>
+      <p class="settings-desc">
+        設定專屬代號後，您的每日進度與手機推播皆完全獨立。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
+      </p>
+      <div class="settings-grid">
+        <div class="field-group">
+          <label for="cfgUserId">專屬空間代碼（英數字，如 wang888）</label>
+          <input id="cfgUserId" type="text" placeholder="default" maxlength="32" />
+        </div>
+        <div class="field-group">
+          <label for="cfgUserName">您的稱呼（推播時顯示）</label>
+          <input id="cfgUserName" type="text" placeholder="例如：王大哥" maxlength="20" />
+        </div>
+        <div class="field-group">
+          <label for="cfgPushType">手機推播方式</label>
+          <select id="cfgPushType" onchange="updatePushPlaceholder()">
+            <option value="bark">iPhone 推播（Bark Key）</option>
+            <option value="ntfy">Android 推播（ntfy 頻道）</option>
+            <option value="none">僅使用網頁計時（不需手機推播）</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label id="cfgPushTargetLabel" for="cfgPushTarget">Bark Key 或 ntfy 頻道名稱</label>
+          <input id="cfgPushTarget" type="text" placeholder="貼上您的 Bark Key" />
+        </div>
+      </div>
+      <div class="settings-btn-row">
+        <button type="button" class="btn-save-profile" onclick="saveProfileSettings(true)">💾 儲存並發送測試通知</button>
+        <button type="button" class="btn-copy-link" onclick="copyShareUrl()">🔗 複製我的專屬網址</button>
       </div>
     </div>
 
@@ -587,7 +700,7 @@
         </div>
 
         <div class="guard-box">
-          <div class="guard-title">✅ 雲端延遲守護已啟用</div>
+          <div id="guardTitle" class="guard-title">✅ 雲端延遲守護已啟用</div>
           <div id="lastRecord" class="guard-sub">尚未有今日伸展紀錄，點擊左側按鈕開始計時</div>
         </div>
         <div id="logBox" class="log-box"></div>
@@ -597,7 +710,7 @@
 
   <script>
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbyCwRHEJ0trCfAumofkrU3JzG1zI_1R769F4-iOy2eH5k7kzy_zrXJwcZ7iqLDdastt/exec';
-    const MQTT_TOPIC = 'stretch_tracker/home_sos_alert_9527/sync';
+    const DEFAULT_OWNER_BARK_KEY = 'TLaSprdpto3837adGiJCyn';
     const DAILY_GOAL_MINUTES = 60;
     const BASE_PAGE_TITLE = '久坐起身運動伸展追蹤看板';
 
@@ -609,6 +722,13 @@
       { min: 40, id: 'segS4', bannerClass: 'stage-4', color: '#ea580c', badge: '🔥🎯', text: '離達標越來越近了',   tag: '🔥 40～50分區段' },
       { min: 50, id: 'segS5', bannerClass: 'stage-5', color: '#d97706', badge: '🚀💎', text: '最後衝刺 勝利在望',   tag: '🚀 50～60分區段' }
     ];
+
+    let userProfile = {
+      userId: 'default',
+      name: '',
+      pushType: 'bark',
+      pushTarget: DEFAULT_OWNER_BARK_KEY
+    };
 
     let mqttClient = null;
     let countdownInterval = null;
@@ -626,6 +746,163 @@
     try {
       soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
     } catch (e) {}
+
+    function sanitizeUserId(raw) {
+      const cleaned = String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      return cleaned.length > 0 ? cleaned.substring(0, 32) : 'default';
+    }
+
+    function initUserProfile() {
+      const params = new URLSearchParams(window.location.search);
+      const urlUser = params.get('user') ? sanitizeUserId(params.get('user')) : '';
+
+      try {
+        const savedRaw = localStorage.getItem('stretch_user_profile_v1');
+        if (savedRaw) {
+          const parsed = JSON.parse(savedRaw);
+          if (parsed && parsed.userId) {
+            userProfile = parsed;
+          }
+        }
+      } catch (e) {}
+
+      if (urlUser && urlUser !== userProfile.userId) {
+        userProfile = {
+          userId: urlUser,
+          name: params.get('name') || urlUser,
+          pushType: 'bark',
+          pushTarget: urlUser === 'default' ? DEFAULT_OWNER_BARK_KEY : ''
+        };
+      }
+
+      syncProfileUI();
+    }
+
+    function getMqttTopic() {
+      if (userProfile.userId === 'default') {
+        return 'stretch_tracker/home_sos_alert_9527/sync';
+      }
+      return 'stretch_tracker/user_' + userProfile.userId + '/sync';
+    }
+
+    function getStoragePrefix() {
+      return userProfile.userId === 'default' ? 'stretch_' : ('stretch_' + userProfile.userId + '_');
+    }
+
+    function syncProfileUI() {
+      const idEl = document.getElementById('cfgUserId');
+      const nameEl = document.getElementById('cfgUserName');
+      const typeEl = document.getElementById('cfgPushType');
+      const targetEl = document.getElementById('cfgPushTarget');
+      const subEl = document.getElementById('headerSubText');
+      const guardEl = document.getElementById('guardTitle');
+
+      if (idEl) idEl.value = userProfile.userId;
+      if (nameEl) nameEl.value = userProfile.name || '';
+      if (typeEl) typeEl.value = userProfile.pushType || 'bark';
+      if (targetEl) targetEl.value = userProfile.pushTarget || '';
+      updatePushPlaceholder();
+
+      const displayLabel = userProfile.name
+        ? (userProfile.name + '（' + userProfile.userId + '）')
+        : userProfile.userId;
+      if (subEl) {
+        subEl.textContent = '專屬空間：' + displayLabel + ' ｜ 每日目標：60 分鐘伸展';
+      }
+      if (guardEl) {
+        if (userProfile.pushType === 'none' || !userProfile.pushTarget) {
+          guardEl.textContent = 'ℹ️ 網頁獨立計時模式（未綁定手機推播）';
+        } else {
+          guardEl.textContent = '✅ 雲端延遲守護已啟用（' + userProfile.pushType.toUpperCase() + ' 推播）';
+        }
+      }
+    }
+
+    function updatePushPlaceholder() {
+      const typeEl = document.getElementById('cfgPushType');
+      const targetEl = document.getElementById('cfgPushTarget');
+      const labelEl = document.getElementById('cfgPushTargetLabel');
+      if (!typeEl || !targetEl || !labelEl) return;
+
+      if (typeEl.value === 'bark') {
+        labelEl.textContent = 'iPhone Bark Key（從 Bark App 複製）';
+        targetEl.placeholder = '貼上您的 Bark Key';
+        targetEl.disabled = false;
+      } else if (typeEl.value === 'ntfy') {
+        labelEl.textContent = 'Android ntfy 訂閱頻道名稱';
+        targetEl.placeholder = '例如：stretch_wang_888';
+        targetEl.disabled = false;
+      } else {
+        labelEl.textContent = '不需填寫推播代碼';
+        targetEl.placeholder = '已選擇僅網頁使用';
+        targetEl.disabled = true;
+      }
+    }
+
+    function toggleSettingsDrawer() {
+      const drawer = document.getElementById('settingsDrawer');
+      const btn = document.getElementById('settingsToggleBtn');
+      if (!drawer || !btn) return;
+      const isOpen = drawer.classList.toggle('open');
+      btn.classList.toggle('active', isOpen);
+    }
+
+    async function saveProfileSettings(sendTest) {
+      const prevUserId = userProfile.userId;
+      const newUserId = sanitizeUserId(document.getElementById('cfgUserId').value);
+      const newName = document.getElementById('cfgUserName').value.trim();
+      const newPushType = document.getElementById('cfgPushType').value;
+      const newPushTarget = document.getElementById('cfgPushTarget').value.trim();
+
+      if (newPushType !== 'none' && !newPushTarget) {
+        alert('請填寫您的 Bark Key 或 ntfy 頻道名稱，或改選「僅使用網頁計時」。');
+        return;
+      }
+
+      userProfile = {
+        userId: newUserId,
+        name: newName,
+        pushType: newPushType,
+        pushTarget: newPushTarget
+      };
+
+      try {
+        localStorage.setItem('stretch_user_profile_v1', JSON.stringify(userProfile));
+      } catch (e) {}
+
+      const newUrl = window.location.pathname + (newUserId !== 'default' ? ('?user=' + encodeURIComponent(newUserId)) : '');
+      window.history.replaceState({}, '', newUrl);
+
+      syncProfileUI();
+      renderUI();
+
+      if (prevUserId !== newUserId) {
+        initMqtt();
+      }
+
+      const qs = 'action=register&userId=' + encodeURIComponent(newUserId) +
+        '&name=' + encodeURIComponent(newName || newUserId) +
+        '&pushType=' + encodeURIComponent(newPushType) +
+        '&pushTarget=' + encodeURIComponent(newPushTarget) +
+        (sendTest ? '&test=1' : '');
+      await notifyGasAction(qs);
+      addLog('👤 已儲存個人設定（空間：' + newUserId + '）' + (sendTest && newPushType !== 'none' ? '，並已發送測試推播' : ''));
+    }
+
+    function copyShareUrl() {
+      const uid = sanitizeUserId(document.getElementById('cfgUserId').value || userProfile.userId);
+      const base = window.location.origin + window.location.pathname;
+      const shareUrl = uid === 'default' ? base : (base + '?user=' + encodeURIComponent(uid));
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(function () {
+          alert('已複製專屬網址：\n' + shareUrl + '\n\n傳給親友或存到手機桌面即可直接使用！');
+        }).catch(function () {
+          prompt('請複製以下專屬網址：', shareUrl);
+        });
+      } else {
+        prompt('請複製以下專屬網址：', shareUrl);
+      }
+    }
 
     function pad2(n) {
       return n < 10 ? '0' + n : String(n);
@@ -660,7 +937,8 @@
     async function notifyGasAction(queryStr) {
       if (!GAS_URL || GAS_URL.indexOf('請貼上你的GAS網址') !== -1) return;
       try {
-        await fetch(GAS_URL + '?' + queryStr, { mode: 'no-cors' });
+        const sep = queryStr.indexOf('userId=') === -1 ? ('&userId=' + encodeURIComponent(userProfile.userId)) : '';
+        await fetch(GAS_URL + '?' + queryStr + sep, { mode: 'no-cors' });
       } catch (err) {
         addLog('⚠️ 雲端狀態同步異常：' + err.message);
       }
@@ -934,30 +1212,32 @@
 
     function loadState() {
       const today = getTodayKey();
+      const prefix = getStoragePrefix();
       let mins = 0;
       let sess = 0;
       let lastTxt = '';
       try {
-        const savedDay = localStorage.getItem('stretch_day');
+        const savedDay = localStorage.getItem(prefix + 'day');
         if (savedDay !== today) {
-          localStorage.setItem('stretch_day', today);
-          localStorage.setItem('stretch_minutes', '0');
-          localStorage.setItem('stretch_sessions', '0');
-          localStorage.setItem('stretch_last_text', '');
+          localStorage.setItem(prefix + 'day', today);
+          localStorage.setItem(prefix + 'minutes', '0');
+          localStorage.setItem(prefix + 'sessions', '0');
+          localStorage.setItem(prefix + 'last_text', '');
         }
-        mins = parseInt(localStorage.getItem('stretch_minutes') || '0', 10) || 0;
-        sess = parseInt(localStorage.getItem('stretch_sessions') || '0', 10) || 0;
-        lastTxt = localStorage.getItem('stretch_last_text') || '';
+        mins = parseInt(localStorage.getItem(prefix + 'minutes') || '0', 10) || 0;
+        sess = parseInt(localStorage.getItem(prefix + 'sessions') || '0', 10) || 0;
+        lastTxt = localStorage.getItem(prefix + 'last_text') || '';
       } catch (e) {}
       return { minutes: mins, sessions: sess, lastText: lastTxt };
     }
 
     function saveState(minutes, sessions, lastText) {
+      const prefix = getStoragePrefix();
       try {
-        localStorage.setItem('stretch_day', getTodayKey());
-        localStorage.setItem('stretch_minutes', String(minutes));
-        localStorage.setItem('stretch_sessions', String(sessions));
-        localStorage.setItem('stretch_last_text', lastText);
+        localStorage.setItem(prefix + 'day', getTodayKey());
+        localStorage.setItem(prefix + 'minutes', String(minutes));
+        localStorage.setItem(prefix + 'sessions', String(sessions));
+        localStorage.setItem(prefix + 'last_text', lastText);
       } catch (e) {}
     }
 
@@ -1210,7 +1490,7 @@
 
       try {
         if (mqttClient && mqttClient.connected) {
-          mqttClient.publish(MQTT_TOPIC, JSON.stringify({
+          mqttClient.publish(getMqttTopic(), JSON.stringify({
             day: getTodayKey(),
             minutes: newMinutes,
             sessions: newSessions,
@@ -1219,13 +1499,11 @@
           }), { retain: true });
         }
 
-        if (GAS_URL && GAS_URL.indexOf('請貼上你的GAS網址') === -1) {
-          const url = GAS_URL + '?action=done&addMin=' + encodeURIComponent(addMin) +
-            '&totalMinutes=' + encodeURIComponent(newMinutes) +
-            '&label=' + encodeURIComponent(label + ' +' + addMin + '分鐘');
-          await fetch(url, { mode: 'no-cors' });
-          addLog('☁️ 已同步重置雲端延遲警示計時器');
-        }
+        const qs = 'action=done&addMin=' + encodeURIComponent(addMin) +
+          '&totalMinutes=' + encodeURIComponent(newMinutes) +
+          '&label=' + encodeURIComponent(label + ' +' + addMin + '分鐘');
+        await notifyGasAction(qs);
+        addLog('☁️ 已同步重置雲端延遲警示計時器');
       } catch (err) {
         addLog('⚠️ 雲端同步異常：' + err.message);
       }
@@ -1240,8 +1518,10 @@
       renderUI();
       addLog('🔄 今日伸展分鐘數已手動歸零');
 
+      notifyGasAction('action=reset');
+
       if (mqttClient && mqttClient.connected) {
-        mqttClient.publish(MQTT_TOPIC, JSON.stringify({
+        mqttClient.publish(getMqttTopic(), JSON.stringify({
           day: getTodayKey(),
           minutes: 0,
           sessions: 0,
@@ -1253,6 +1533,10 @@
 
     function initMqtt() {
       const statusEl = document.getElementById('mqttStatus');
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (e) {}
+        mqttClient = null;
+      }
       if (typeof mqtt === 'undefined') {
         if (statusEl) {
           statusEl.textContent = '離線／無 MQTT';
@@ -1261,6 +1545,7 @@
         return;
       }
       try {
+        const activeTopic = getMqttTopic();
         mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
 
         mqttClient.on('connect', function () {
@@ -1268,11 +1553,12 @@
             statusEl.textContent = '已連線至即時看板';
             statusEl.classList.remove('offline');
           }
-          addLog('🌐 MQTT 伸展看板頻道已連線');
-          mqttClient.subscribe(MQTT_TOPIC);
+          addLog('🌐 MQTT 頻道已連線（' + userProfile.userId + '）');
+          mqttClient.subscribe(activeTopic);
         });
 
         mqttClient.on('message', function (topic, message) {
+          if (topic !== activeTopic) return;
           try {
             const data = JSON.parse(message.toString());
             if (data.day === getTodayKey() && typeof data.minutes === 'number') {
@@ -1294,6 +1580,7 @@
       } catch (e) {}
     }
 
+    initUserProfile();
     updateBellButtonUI();
     addLog('✅ 運動伸展計時看板已啟動');
     renderUI();
