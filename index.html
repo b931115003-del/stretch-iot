@@ -337,30 +337,20 @@
       margin-bottom: 16px;
       display: flex;
     }
-    .seg-green {
+    .seg-bar {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #22c55e, #16a34a);
       transition: width 0.35s ease;
     }
-    .seg-blue {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #0ea5e9, #2563eb);
-      transition: width 0.35s ease;
-    }
-    .seg-orange {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #f59e0b, #ea580c);
-      transition: width 0.35s ease;
-    }
-    .seg-purple {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #8b5cf6, #ec4899);
+    .seg-s0 { background: linear-gradient(90deg, #4ade80, #16a34a); }
+    .seg-s1 { background: linear-gradient(90deg, #2dd4bf, #0d9488); }
+    .seg-s2 { background: linear-gradient(90deg, #38bdf8, #0284c7); }
+    .seg-s3 { background: linear-gradient(90deg, #60a5fa, #2563eb); }
+    .seg-s4 { background: linear-gradient(90deg, #fb923c, #ea580c); }
+    .seg-s5 { background: linear-gradient(90deg, #fbbf24, #d97706); }
+    .seg-s6 {
+      background: linear-gradient(90deg, #a855f7, #ec4899);
       box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.45);
-      transition: width 0.35s ease;
     }
     .progress-text {
       text-align: center;
@@ -371,22 +361,49 @@
       margin-bottom: 14px;
     }
     .celebration-banner {
-      display: none;
-      border-radius: 14px;
-      padding: 14px 16px;
+      display: block;
+      border-radius: 16px;
+      padding: 16px;
       margin-bottom: 14px;
       font-weight: 700;
       line-height: 1.5;
       text-align: center;
+      border: 2px solid #86efac;
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+      color: #166534;
+      transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
     }
-    .celebration-banner.midway {
-      display: block;
-      background: linear-gradient(135deg, #eff6ff 0%, #ecfeff 100%);
-      border: 1px solid #7dd3fc;
+    .celebration-banner.stage-0 {
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+      border-color: #4ade80;
+      color: #15803d;
+    }
+    .celebration-banner.stage-1 {
+      background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%);
+      border-color: #2dd4bf;
+      color: #0f766e;
+    }
+    .celebration-banner.stage-2 {
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+      border-color: #38bdf8;
       color: #0369a1;
     }
-    .celebration-banner.goal {
-      display: block;
+    .celebration-banner.stage-3 {
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border-color: #60a5fa;
+      color: #1d4ed8;
+    }
+    .celebration-banner.stage-4 {
+      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+      border-color: #fb923c;
+      color: #c2410c;
+    }
+    .celebration-banner.stage-5 {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border-color: #f59e0b;
+      color: #b45309;
+    }
+    .celebration-banner.tier-goal {
       background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
       border: 2px solid #fb7185;
       color: #be123c;
@@ -410,12 +427,12 @@
       100% { transform: scale(1); }
     }
     .celebration-badge-img {
-      font-size: 2.2rem;
+      font-size: 2.3rem;
       line-height: 1.2;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
     .celebration-title {
-      font-size: 1.15rem;
+      font-size: 1.18rem;
       font-weight: 900;
     }
     .celebration-sub {
@@ -553,14 +570,17 @@
           <span>目標：60 分鐘</span>
         </div>
         <div class="progress-track">
-          <div id="segGreen" class="seg-green"></div>
-          <div id="segBlue" class="seg-blue"></div>
-          <div id="segOrange" class="seg-orange"></div>
-          <div id="segPurple" class="seg-purple"></div>
+          <div id="segS0" class="seg-bar seg-s0"></div>
+          <div id="segS1" class="seg-bar seg-s1"></div>
+          <div id="segS2" class="seg-bar seg-s2"></div>
+          <div id="segS3" class="seg-bar seg-s3"></div>
+          <div id="segS4" class="seg-bar seg-s4"></div>
+          <div id="segS5" class="seg-bar seg-s5"></div>
+          <div id="segS6" class="seg-bar seg-s6"></div>
         </div>
         <div id="progressText" class="progress-text">0%（還差 60 分鐘）</div>
 
-        <div id="celebrationBanner" class="celebration-banner">
+        <div id="celebrationBanner" class="celebration-banner stage-0">
           <div id="celebrationBadge" class="celebration-badge-img"></div>
           <div id="celebrationTitle" class="celebration-title"></div>
           <div id="celebrationSub" class="celebration-sub"></div>
@@ -580,6 +600,15 @@
     const MQTT_TOPIC = 'stretch_tracker/home_sos_alert_9527/sync';
     const DAILY_GOAL_MINUTES = 60;
     const BASE_PAGE_TITLE = '久坐起身運動伸展追蹤看板';
+
+    const TEN_MIN_STAGES = [
+      { min: 0,  id: 'segS0', bannerClass: 'stage-0', color: '#16a34a', badge: '🌱✨', text: '起步就是成功的一半', tag: '🌱 0～10分區段' },
+      { min: 10, id: 'segS1', bannerClass: 'stage-1', color: '#0d9488', badge: '💧🌿', text: '身體正在暖開囉',     tag: '💧 10～20分區段' },
+      { min: 20, id: 'segS2', bannerClass: 'stage-2', color: '#0284c7', badge: '🚶⚡', text: '節奏抓得很穩呢',     tag: '🚶 20～30分區段' },
+      { min: 30, id: 'segS3', bannerClass: 'stage-3', color: '#2563eb', badge: '👏💪', text: '半程到手 繼續向前',   tag: '💪 30～40分區段' },
+      { min: 40, id: 'segS4', bannerClass: 'stage-4', color: '#ea580c', badge: '🔥🎯', text: '離達標越來越近了',   tag: '🔥 40～50分區段' },
+      { min: 50, id: 'segS5', bannerClass: 'stage-5', color: '#d97706', badge: '🚀💎', text: '最後衝刺 勝利在望',   tag: '🚀 50～60分區段' }
+    ];
 
     let mqttClient = null;
     let countdownInterval = null;
@@ -932,6 +961,11 @@
       } catch (e) {}
     }
 
+    function getTenMinStage(minutes) {
+      const idx = Math.min(5, Math.max(0, Math.floor(minutes / 10)));
+      return TEN_MIN_STAGES[idx];
+    }
+
     function getMilestoneBadge(minutes) {
       if (minutes >= 60) {
         const extra = minutes - 60;
@@ -940,23 +974,30 @@
           badge: extra > 0 ? ('，並超越' + extra + '分鐘') : ''
         };
       }
-      if (minutes >= 40) return { numColor: '#ea580c', badge: '・🔥 已加入橘色區段（40分以上）' };
-      if (minutes >= 30) return { numColor: '#2563eb', badge: '・💪 已達半程 30 分鐘加油中' };
-      if (minutes >= 20) return { numColor: '#2563eb', badge: '・💧 已加入藍色區段（20分以上）' };
-      return { numColor: '#16a34a', badge: '・🌱 綠色暖身區段（0～20分）' };
+      const st = getTenMinStage(minutes);
+      return {
+        numColor: st.color,
+        badge: '・' + st.tag
+      };
     }
 
     function updateSegmentsBar(minutes) {
       const baseTotal = Math.max(DAILY_GOAL_MINUTES, minutes);
-      const greenMin = Math.max(0, Math.min(minutes, 20));
-      const blueMin = Math.max(0, Math.min(minutes, 40) - 20);
-      const orangeMin = Math.max(0, Math.min(minutes, 60) - 40);
-      const purpleMin = Math.max(0, minutes - 60);
+      const s0 = Math.max(0, Math.min(minutes, 10));
+      const s1 = Math.max(0, Math.min(minutes, 20) - 10);
+      const s2 = Math.max(0, Math.min(minutes, 30) - 20);
+      const s3 = Math.max(0, Math.min(minutes, 40) - 30);
+      const s4 = Math.max(0, Math.min(minutes, 50) - 40);
+      const s5 = Math.max(0, Math.min(minutes, 60) - 50);
+      const s6 = Math.max(0, minutes - 60);
 
-      document.getElementById('segGreen').style.width = ((greenMin / baseTotal) * 100) + '%';
-      document.getElementById('segBlue').style.width = ((blueMin / baseTotal) * 100) + '%';
-      document.getElementById('segOrange').style.width = ((orangeMin / baseTotal) * 100) + '%';
-      document.getElementById('segPurple').style.width = ((purpleMin / baseTotal) * 100) + '%';
+      document.getElementById('segS0').style.width = ((s0 / baseTotal) * 100) + '%';
+      document.getElementById('segS1').style.width = ((s1 / baseTotal) * 100) + '%';
+      document.getElementById('segS2').style.width = ((s2 / baseTotal) * 100) + '%';
+      document.getElementById('segS3').style.width = ((s3 / baseTotal) * 100) + '%';
+      document.getElementById('segS4').style.width = ((s4 / baseTotal) * 100) + '%';
+      document.getElementById('segS5').style.width = ((s5 / baseTotal) * 100) + '%';
+      document.getElementById('segS6').style.width = ((s6 / baseTotal) * 100) + '%';
     }
 
     function renderCelebrationBanner(minutes) {
@@ -972,24 +1013,25 @@
       subEl.textContent = '';
 
       if (minutes >= 90) {
-        banner.classList.add('goal', 'tier-peak');
+        banner.classList.add('tier-peak');
         badgeEl.textContent = '👑🌟🚀';
         titleEl.textContent = '今天狀態太強啦';
         subEl.textContent = extraSessionNotice;
       } else if (minutes >= 75) {
-        banner.classList.add('goal', 'tier-surge');
+        banner.classList.add('tier-surge');
         badgeEl.textContent = '🔥⚡';
         titleEl.textContent = '體能續航力滿點';
         subEl.textContent = extraSessionNotice;
       } else if (minutes >= 60) {
-        banner.classList.add('goal');
+        banner.classList.add('tier-goal');
         badgeEl.textContent = '🎊🏆🎉';
         titleEl.textContent = '你很棒 繼續加油唷';
         subEl.textContent = extraSessionNotice;
-      } else if (minutes >= 30) {
-        banner.classList.add('midway');
-        badgeEl.textContent = '👏💪';
-        titleEl.textContent = '半程 30 分鐘，加油！';
+      } else {
+        const st = getTenMinStage(minutes);
+        banner.classList.add(st.bannerClass);
+        badgeEl.textContent = st.badge;
+        titleEl.textContent = st.text;
       }
     }
 
@@ -1075,7 +1117,7 @@
       updateCountdownDisplay(totalSeconds, activeTimer);
       addLog('⏱️ 開始 ' + minutes + ' 分鐘伸展計時（' + label + '），計時期間暫停推播' + (soundEnabled ? '' : '［靜音］'));
 
-      notifyGasAction('action=start');
+      notifyGasAction('action=start&minutes=' + minutes);
 
       countdownInterval = setInterval(function () {
         if (!activeTimer) return;
@@ -1154,8 +1196,9 @@
         addLog('✨ 計時完成！已累計 +' + addMin + ' 分鐘，今日共 ' + newMinutes + '/60 分鐘');
       }
 
-      if (prevMinutes < 30 && newMinutes >= 30) {
-        addLog('👏 達成 30 分鐘半程里程碑！祝賀並加油，還差 ' + Math.max(0, 60 - newMinutes) + ' 分鐘達標！');
+      if (Math.floor(prevMinutes / 10) !== Math.floor(newMinutes / 10) && newMinutes < 60) {
+        const st = getTenMinStage(newMinutes);
+        addLog('🌈 進入' + st.tag + '：' + st.text);
       }
 
       if (prevMinutes < 60 && newMinutes >= 60) {
@@ -1164,12 +1207,6 @@
       } else if (newMinutes >= 60) {
         addLog('⚡ 達標後再加碼 +' + addMin + ' 分鐘，今日累計 ' + newMinutes + ' 分鐘！');
       }
-
-      [20, 40].forEach(function (milestone) {
-        if (prevMinutes < milestone && newMinutes >= milestone) {
-          addLog('🌈 達成 ' + milestone + ' 分鐘里程碑，新增分段色塊！');
-        }
-      });
 
       try {
         if (mqttClient && mqttClient.connected) {
