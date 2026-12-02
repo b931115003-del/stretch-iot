@@ -122,6 +122,16 @@
       margin: 0 0 14px 0;
       line-height: 1.5;
     }
+    .req-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: #ef4444;
+      vertical-align: middle;
+      margin-right: 6px;
+      margin-bottom: 1px;
+    }
     .settings-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -659,15 +669,15 @@
     <div id="settingsDrawer" class="settings-drawer">
       <div class="settings-title">👤 個人專屬頻道與手機推播設定</div>
       <p class="settings-desc">
-        先完成前 3 項 <strong>🔴 必填</strong>即可啟用；若想自訂稱呼、提醒分鐘或追蹤次數，再點下方箭頭展開。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
+        先完成前 3 項 <span class="req-dot"></span><strong>必填</strong>即可啟用；若想自訂稱呼、提醒分鐘或追蹤次數，再點下方箭頭展開。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
       </p>
       <div class="settings-grid">
         <div class="field-group">
-          <label for="cfgUserId">🔴 專屬空間代碼（英數字，如 wang888）</label>
+          <label for="cfgUserId"><span class="req-dot"></span>專屬空間代碼（英數字，如 wang888）</label>
           <input id="cfgUserId" type="text" placeholder="例如：wang888" maxlength="32" />
         </div>
         <div class="field-group">
-          <label for="cfgPushType">🔴 手機推播方式</label>
+          <label for="cfgPushType"><span class="req-dot"></span>手機推播方式</label>
           <select id="cfgPushType" onchange="updatePushPlaceholder()">
             <option value="bark">iPhone 推播（Bark Key）</option>
             <option value="ntfy">Android 推播（ntfy 頻道）</option>
@@ -675,13 +685,13 @@
           </select>
         </div>
         <div class="field-group">
-          <label id="cfgPushTargetLabel" for="cfgPushTarget">🔴 Bark Key 或 ntfy 頻道名稱</label>
+          <label id="cfgPushTargetLabel" for="cfgPushTarget"><span class="req-dot"></span>Bark Key 或 ntfy 頻道名稱</label>
           <input id="cfgPushTarget" type="text" placeholder="貼上您的 Bark Key" />
         </div>
       </div>
 
       <button id="optionalToggleBtn" type="button" class="optional-toggle-bar" onclick="toggleOptionalPanel()">
-        <span><span class="optional-arrow">▸</span>進階／選填設定（稱呼、提醒間隔與追蹤次數）</span>
+        <span><span class="optional-arrow">▸</span>選填設定（稱呼、提醒間隔與追蹤次數）</span>
         <span class="optional-hint">預設 30 分・3 次・隔 5 分</span>
       </button>
 
@@ -751,10 +761,10 @@
         <div class="preset-grid">
           <button id="btn1" type="button" class="btn btn-1min" onclick="startStretchTimer(1, '肩頸／眼部輕伸展')">⏱️ +1 分鐘</button>
           <button id="btn5" type="button" class="btn btn-5min" onclick="startStretchTimer(5, '全身起身伸展')">🔥 +5 分鐘</button>
-          <button id="btn10" type="button" class="btn btn-10min" onclick="startStretchTimer(10, '快走／伸展 10 分鐘')">🚶 +10 分鐘</button>
-          <button id="btn15" type="button" class="btn btn-15min" onclick="startStretchTimer(15, '深蹲運動 15 分鐘')">🏋️ +15 分鐘</button>
-          <button id="btn30" type="button" class="btn btn-30min" onclick="startStretchTimer(30, '中段運動 30 分鐘')">💪 +30 分鐘</button>
-          <button id="btn60" type="button" class="btn btn-60min" onclick="startStretchTimer(60, '完整運動 60 分鐘')">🏆 +60 分鐘</button>
+          <button id="btn10" type="button" class="btn btn-10min" onclick="startStretchTimer(10, '快走／伸展')">🚶 +10 分鐘</button>
+          <button id="btn15" type="button" class="btn btn-15min" onclick="startStretchTimer(15, '深蹲運動')">🏋️ +15 分鐘</button>
+          <button id="btn30" type="button" class="btn btn-30min" onclick="startStretchTimer(30, '中段運動')">💪 +30 分鐘</button>
+          <button id="btn60" type="button" class="btn btn-60min" onclick="startStretchTimer(60, '完整運動')">🏆 +60 分鐘</button>
         </div>
 
         <div class="custom-box">
@@ -985,11 +995,11 @@
       if (!typeEl || !targetEl || !labelEl) return;
 
       if (typeEl.value === 'bark') {
-        labelEl.textContent = '🔴 iPhone Bark Key（從 Bark App 複製）';
+        labelEl.innerHTML = '<span class="req-dot"></span>iPhone Bark Key（從 Bark App 複製）';
         targetEl.placeholder = '貼上您的 Bark Key';
         targetEl.disabled = false;
       } else if (typeEl.value === 'ntfy') {
-        labelEl.textContent = '🔴 Android ntfy 訂閱頻道名稱';
+        labelEl.innerHTML = '<span class="req-dot"></span>Android ntfy 訂閱頻道名稱';
         targetEl.placeholder = '例如：stretch_wang_888';
         targetEl.disabled = false;
       } else {
@@ -1142,7 +1152,7 @@
       if (timerBox) timerBox.classList.remove('countdown-urgent');
       if (clockEl) clockEl.classList.remove('final-five');
       if (labelEl && activeTimer) {
-        labelEl.textContent = '⏳ 正在進行：' + activeTimer.label + '（' + activeTimer.minutes + ' 分鐘）';
+        labelEl.textContent = '⏳ 正在進行：' + activeTimer.label;
       }
     }
 
