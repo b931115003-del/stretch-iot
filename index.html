@@ -231,6 +231,10 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .btn-save-profile:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
     .btn-copy-link {
       background: #0d9488;
       color: #ffffff;
@@ -669,7 +673,7 @@
     <div id="settingsDrawer" class="settings-drawer">
       <div class="settings-title">👤 個人專屬頻道與手機推播設定</div>
       <p class="settings-desc">
-        先完成前 3 項 <span class="req-dot"></span><strong>必填</strong>即可啟用；若想自訂稱呼、提醒分鐘或追蹤次數，再點下方箭頭展開。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
+        先完成前 3 項 <span class="req-dot"></span><strong>必填</strong>即可啟用；若代碼已被使用，系統會自動加上不重複尾碼。iPhone 請下載 <strong>Bark</strong> 貼上 Key；Android 可下載 <strong>ntfy</strong> 輸入自訂頻道名稱。
       </p>
       <div class="settings-grid">
         <div class="field-group">
@@ -734,7 +738,7 @@
       </div>
 
       <div class="settings-btn-row">
-        <button type="button" class="btn-save-profile" onclick="saveProfileSettings(true)">💾 儲存並發送測試通知</button>
+        <button id="btnSaveProfile" type="button" class="btn-save-profile" onclick="saveProfileSettings(true)">💾 儲存並發送測試通知</button>
         <button type="button" class="btn-copy-link" onclick="copyShareUrl()">🔗 複製我的專屬網址</button>
       </div>
     </div>
@@ -869,14 +873,14 @@
     function initUserProfile() {
       const params = new URLSearchParams(window.location.search);
       const urlUser = params.get('user') ? sanitizeUserId(params.get('user')) : '';
-      let hasSavedProfile = false;
+      let savedProfile = null;
 
       try {
         const savedRaw = localStorage.getItem('stretch_user_profile_v1');
         if (savedRaw) {
           const parsed = JSON.parse(savedRaw);
           if (parsed && parsed.userId) {
-            userProfile = {
+            savedProfile = {
               userId: parsed.userId,
               name: parsed.name || '',
               cycleMinutes: parseInt(parsed.cycleMinutes || '30', 10) || 30,
@@ -885,22 +889,29 @@
               pushType: parsed.pushType || 'bark',
               pushTarget: parsed.pushTarget || ''
             };
-            hasSavedProfile = true;
           }
         }
       } catch (e) {}
 
       if (urlUser) {
-        userProfile = {
-          userId: urlUser,
-          name: params.get('name') || (urlUser === 'default' ? '' : urlUser),
-          cycleMinutes: parseInt(params.get('cycle') || '30', 10) || 30,
-          maxReminders: parseInt(params.get('max') || '3', 10) || 3,
-          retryInterval: parseInt(params.get('retry') || '5', 10) || 5,
-          pushType: urlUser === 'default' ? 'bark' : 'none',
-          pushTarget: urlUser === 'default' ? DEFAULT_OWNER_BARK_KEY : ''
-        };
-      } else if (!hasSavedProfile) {
+        if (savedProfile && savedProfile.userId === urlUser) {
+          userProfile = savedProfile;
+        } else {
+          userProfile = {
+            userId: urlUser,
+            name: params.get('name') || (urlUser === 'default' ? '' : urlUser),
+            cycleMinutes: parseInt(params.get('cycle') || '30', 10) || 30,
+            maxReminders: parseInt(params.get('max') || '3', 10) || 3,
+            retryInterval: parseInt(params.get('retry') || '5', 10) || 5,
+            pushType: urlUser === 'default' ? 'bark' : 'none',
+            pushTarget: urlUser === 'default' ? DEFAULT_OWNER_BARK_KEY : ''
+          };
+        }
+      } else if (savedProfile) {
+        userProfile = savedProfile;
+        const fixedUrl = window.location.pathname + '?user=' + encodeURIComponent(userProfile.userId);
+        window.history.replaceState({}, '', fixedUrl);
+      } else {
         const randId = 'guest_' + Math.random().toString(36).substring(2, 6);
         userProfile = {
           userId: randId,
@@ -1019,7 +1030,7 @@
 
     async function saveProfileSettings(sendTest) {
       const prevUserId = userProfile.userId;
-      const newUserId = sanitizeUserId(document.getElementById('cfgUserId').value);
+      const requestedUserId = sanitizeUserId(document.getElementById('cfgUserId').value);
       const newName = document.getElementById('cfgUserName').value.trim();
       const newCycleMinutes = parseInt(document.getElementById('cfgCycleMinutes').value || '30', 10) || 30;
       const newMaxReminders = parseInt(document.getElementById('cfgMaxReminders').value || '3', 10) || 3;
@@ -1032,9 +1043,34 @@
         return;
       }
 
+      const saveBtn = document.getElementById('btnSaveProfile');
+      if (saveBtn) saveBtn.disabled = true;
+
+      let finalUserId = requestedUserId;
+      let renamedFrom = '';
+
+      const qs = 'action=register&userId=' + encodeURIComponent(requestedUserId) +
+        '&name=' + encodeURIComponent(newName || requestedUserId) +
+        '&cycleMinutes=' + encodeURIComponent(newCycleMinutes) +
+        '&maxReminders=' + encodeURIComponent(newMaxReminders) +
+        '&retryInterval=' + encodeURIComponent(newRetryInterval) +
+        '&pushType=' + encodeURIComponent(newPushType) +
+        '&pushTarget=' + encodeURIComponent(newPushTarget) +
+        (sendTest ? '&test=1' : '');
+
+      try {
+        const resData = await callGasJson(qs);
+        if (resData && resData.ok && resData.userId) {
+          finalUserId = sanitizeUserId(resData.userId);
+          renamedFrom = resData.renamedFrom || '';
+        }
+      } catch (e) {}
+
+      if (saveBtn) saveBtn.disabled = false;
+
       userProfile = {
-        userId: newUserId,
-        name: newName,
+        userId: finalUserId,
+        name: newName || (renamedFrom ? renamedFrom : ''),
         cycleMinutes: newCycleMinutes,
         maxReminders: newMaxReminders,
         retryInterval: newRetryInterval,
@@ -1046,26 +1082,21 @@
         localStorage.setItem('stretch_user_profile_v1', JSON.stringify(userProfile));
       } catch (e) {}
 
-      const newUrl = window.location.pathname + '?user=' + encodeURIComponent(newUserId);
+      const newUrl = window.location.pathname + '?user=' + encodeURIComponent(finalUserId);
       window.history.replaceState({}, '', newUrl);
 
       syncProfileUI();
       renderUI();
 
-      if (prevUserId !== newUserId) {
+      if (prevUserId !== finalUserId) {
         initMqtt();
       }
 
-      const qs = 'action=register&userId=' + encodeURIComponent(newUserId) +
-        '&name=' + encodeURIComponent(newName || newUserId) +
-        '&cycleMinutes=' + encodeURIComponent(newCycleMinutes) +
-        '&maxReminders=' + encodeURIComponent(newMaxReminders) +
-        '&retryInterval=' + encodeURIComponent(newRetryInterval) +
-        '&pushType=' + encodeURIComponent(newPushType) +
-        '&pushTarget=' + encodeURIComponent(newPushTarget) +
-        (sendTest ? '&test=1' : '');
-      await notifyGasAction(qs);
-      addLog('👤 已儲存設定（空間：' + newUserId + '，每 ' + newCycleMinutes + ' 分鐘、最多 ' + newMaxReminders + ' 次）' + (sendTest && newPushType !== 'none' ? '，已發送測試推播' : ''));
+      if (renamedFrom) {
+        alert('代碼「' + renamedFrom + '」已有其他使用者啟用，系統已自動為您分配不重複的專屬代碼「' + finalUserId + '」，並已更新您的網址！');
+      }
+
+      addLog('👤 已儲存設定（空間：' + finalUserId + '，每 ' + newCycleMinutes + ' 分鐘、最多 ' + newMaxReminders + ' 次）' + (sendTest && newPushType !== 'none' ? '，已發送測試推播' : ''));
     }
 
     function copyShareUrl() {
@@ -1111,6 +1142,23 @@
       line.textContent = '[' + formatTime() + '] ' + text;
       box.appendChild(line);
       box.scrollTop = box.scrollHeight;
+    }
+
+    async function callGasJson(queryStr) {
+      if (!GAS_URL || GAS_URL.indexOf('請貼上你的GAS網址') !== -1) return null;
+      const sep = queryStr.indexOf('userId=') === -1 ? ('&userId=' + encodeURIComponent(userProfile.userId)) : '';
+      const url = GAS_URL + '?' + queryStr + sep;
+      try {
+        const resp = await fetch(url, { redirect: 'follow' });
+        if (resp && resp.ok) {
+          return await resp.json();
+        }
+      } catch (err) {
+        try {
+          await fetch(url, { mode: 'no-cors' });
+        } catch (e2) {}
+      }
+      return null;
     }
 
     async function notifyGasAction(queryStr) {
