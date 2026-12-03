@@ -61,9 +61,14 @@
       justify-content: flex-end;
     }
     @media (max-width: 600px) {
+      .header-card {
+        justify-content: center;
+        text-align: center;
+      }
       .header-actions {
         width: 100%;
-        justify-content: flex-end;
+        margin-left: 0;
+        justify-content: center;
       }
     }
     .bell-btn, .settings-btn {
@@ -895,7 +900,15 @@
 
       if (urlUser) {
         if (savedProfile && savedProfile.userId === urlUser) {
-          userProfile = savedProfile;
+          userProfile = {
+            userId: savedProfile.userId,
+            name: params.get('name') || savedProfile.name || '',
+            cycleMinutes: savedProfile.cycleMinutes,
+            maxReminders: savedProfile.maxReminders,
+            retryInterval: savedProfile.retryInterval,
+            pushType: savedProfile.pushType,
+            pushTarget: savedProfile.pushTarget
+          };
         } else {
           userProfile = {
             userId: urlUser,
@@ -909,7 +922,8 @@
         }
       } else if (savedProfile) {
         userProfile = savedProfile;
-        const fixedUrl = window.location.pathname + '?user=' + encodeURIComponent(userProfile.userId);
+        const fixedUrl = window.location.pathname + '?user=' + encodeURIComponent(userProfile.userId) +
+          (userProfile.name ? '&name=' + encodeURIComponent(userProfile.name) : '');
         window.history.replaceState({}, '', fixedUrl);
       } else {
         const randId = 'guest_' + Math.random().toString(36).substring(2, 6);
@@ -1082,7 +1096,8 @@
         localStorage.setItem('stretch_user_profile_v1', JSON.stringify(userProfile));
       } catch (e) {}
 
-      const newUrl = window.location.pathname + '?user=' + encodeURIComponent(finalUserId);
+      const newUrl = window.location.pathname + '?user=' + encodeURIComponent(finalUserId) +
+        (userProfile.name ? '&name=' + encodeURIComponent(userProfile.name) : '');
       window.history.replaceState({}, '', newUrl);
 
       syncProfileUI();
@@ -1101,8 +1116,9 @@
 
     function copyShareUrl() {
       const uid = sanitizeUserId(document.getElementById('cfgUserId').value || userProfile.userId);
+      const uname = (document.getElementById('cfgUserName').value || userProfile.name || '').trim();
       const base = window.location.origin + window.location.pathname;
-      const shareUrl = base + '?user=' + encodeURIComponent(uid);
+      const shareUrl = base + '?user=' + encodeURIComponent(uid) + (uname ? '&name=' + encodeURIComponent(uname) : '');
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(shareUrl).then(function () {
           alert('已複製專屬網址：\n' + shareUrl + '\n\n傳給親友或存到手機桌面即可直接使用！');
