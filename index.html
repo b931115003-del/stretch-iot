@@ -1522,16 +1522,57 @@
       stopTitleBlink();
     }
 
+    function settleElapsedWholeMinutes(sourceReason) {
+      if (!activeTimer) return;
+
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - activeTimer.startedAtMs) / 1000));
+      const completedWholeMins = Math.min(activeTimer.minutes, Math.floor(elapsedSec / 60));
+
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      stopAudioKeepAlive();
+
+      const current = activeTimer;
+      activeTimer = null;
+      resetCountdownVisual();
+
+      const timerBoxEl = document.getElementById('timerBox');
+      if (timerBoxEl) timerBoxEl.classList.remove('active');
+      setTimerButtonsDisabled(false);
+      document.title = BASE_PAGE_TITLE;
+
+      if (completedWholeMins >= 1) {
+        addLog('✂️ ' + sourceReason + '（已進行 ' + Math.floor(elapsedSec / 60) + ' 分 ' + (elapsedSec % 60) + ' 秒），自動保留已滿整分的 ' + completedWholeMins + ' 分鐘');
+        completeStretchTimer(completedWholeMins, current.label + '（中途結算）', { partial: true });
+      } else {
+        addLog('⏹️ ' + sourceReason + '（未滿 1 分鐘，未計入累計）');
+        notifyGasAction('action=cancel_no_credit');
+      }
+    }
+
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) {
-        renderUI();
-        syncFromCloudToday();
-        if (titleBlinkInterval) {
-          setTimeout(stopTitleBlink, 1800);
+      if (document.hidden) {
+        if (activeTimer) {
+          settleElapsedWholeMinutes('畫面切換或離開');
         }
-        if (soundEnabled) {
-          ensureAudioReady();
-        }
+        return;
+      }
+
+      renderUI();
+      syncFromCloudToday();
+      if (titleBlinkInterval) {
+        setTimeout(stopTitleBlink, 1800);
+      }
+      if (soundEnabled) {
+        ensureAudioReady();
+      }
+    });
+
+    window.addEventListener('pagehide', function () {
+      if (activeTimer) {
+        settleElapsedWholeMinutes('視窗關閉或離開');
       }
     });
 
@@ -2212,31 +2253,7 @@
     }
 
     function cancelTimer() {
-      if (countdownInterval) {
-        clearInterval(countdownInterval);
-        countdownInterval = null;
-      }
-      stopAudioKeepAlive();
-
-      const current = activeTimer;
-      activeTimer = null;
-      resetCountdownVisual();
-      document.getElementById('timerBox').classList.remove('active');
-      setTimerButtonsDisabled(false);
-      document.title = BASE_PAGE_TITLE;
-
-      if (!current) return;
-
-      const elapsedSec = Math.max(0, Math.floor((Date.now() - current.startedAtMs) / 1000));
-      const completedWholeMins = Math.min(current.minutes, Math.floor(elapsedSec / 60));
-
-      if (completedWholeMins >= 1) {
-        addLog('✂️ 中途結束計時（已進行 ' + Math.floor(elapsedSec / 60) + ' 分 ' + (elapsedSec % 60) + ' 秒），保留已滿整分的 ' + completedWholeMins + ' 分鐘');
-        completeStretchTimer(completedWholeMins, current.label + '（中途結算）', { partial: true });
-      } else {
-        addLog('⏹️ 已取消 ' + current.minutes + ' 分鐘計時（未滿 1 分鐘，未計入累計）');
-        notifyGasAction('action=cancel_no_credit');
-      }
+      settleElapsedWholeMinutes('點擊取消結算');
     }
 
     async function completeStretchTimer(addMin, label, options) {
