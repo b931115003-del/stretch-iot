@@ -519,6 +519,117 @@
     .btn-30min { background: #2563eb; }
     .btn-60min { background: #7c3aed; }
     .btn-reset { background: #64748b; margin-bottom: 0; }
+
+    .trend-panel {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .trend-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .trend-heading {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .period-tabs {
+      display: inline-flex;
+      background: #e2e8f0;
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .period-tab {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 0.85rem;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .period-tab.active {
+      background: #ffffff;
+      color: #0f766e;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .stat-mini {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .stat-mini-label {
+      font-size: 0.75rem;
+      color: #64748b;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .stat-mini-val {
+      font-size: 0.98rem;
+      font-weight: 900;
+      color: #0f172a;
+    }
+    .stat-mini-val.up { color: #16a34a; }
+    .stat-mini-val.down { color: #ea580c; }
+    .stat-mini-val.flat { color: #0284c7; }
+    .chart-wrap {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 10px 6px 10px;
+      margin-bottom: 8px;
+    }
+    .trend-svg {
+      width: 100%;
+      height: 140px;
+      display: block;
+      overflow: visible;
+    }
+    .trend-summary-note {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.45;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .btn-reset-sm {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-reset-sm:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     .progress-header {
       display: flex;
       justify-content: space-between;
@@ -855,7 +966,41 @@
           </div>
         </div>
 
-        <button id="btnReset" type="button" class="btn btn-reset" onclick="resetToday()">🔄 每日歸零重置（隔天重新計算）</button>
+        <div class="trend-panel">
+          <div class="trend-top-row">
+            <div class="trend-heading">📈 日／週／月 伸展紀錄與成長曲線</div>
+            <div class="period-tabs" role="tablist" aria-label="紀錄週期">
+              <button id="tabDay" type="button" class="period-tab active" onclick="switchTrendPeriod('day')">日</button>
+              <button id="tabWeek" type="button" class="period-tab" onclick="switchTrendPeriod('week')">週</button>
+              <button id="tabMonth" type="button" class="period-tab" onclick="switchTrendPeriod('month')">月</button>
+            </div>
+          </div>
+
+          <div class="stats-strip">
+            <div class="stat-mini">
+              <div id="statAvgLabel" class="stat-mini-label">近7日平均</div>
+              <div id="statAvgVal" class="stat-mini-val">0 分</div>
+            </div>
+            <div class="stat-mini">
+              <div id="statTotalLabel" class="stat-mini-label">區間累計</div>
+              <div id="statTotalVal" class="stat-mini-val">0 分</div>
+            </div>
+            <div class="stat-mini">
+              <div class="stat-mini-label">整體趨勢</div>
+              <div id="statTrendVal" class="stat-mini-val flat">待累積</div>
+            </div>
+          </div>
+
+          <div class="chart-wrap">
+            <svg id="trendSvg" class="trend-svg" viewBox="0 0 360 140" preserveAspectRatio="none" aria-label="伸展成長曲線圖"></svg>
+          </div>
+
+          <div id="trendNote" class="trend-summary-note">
+            持續完成伸展計時，系統會自動累積日、週、月紀錄並描繪成長曲線。
+          </div>
+
+          <button id="btnReset" type="button" class="btn-reset-sm" onclick="resetToday()">🔄 歸零今日累計（保留歷史紀錄）</button>
+        </div>
       </div>
 
       <div id="progressCard" class="card">
@@ -927,6 +1072,7 @@
     let lastLocalUpdateMs = 0;
     let extraSessionNotice = '';
     let soundEnabled = true;
+    let currentTrendPeriod = 'day';
 
     try {
       soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
@@ -1196,9 +1342,12 @@
       return n < 10 ? '0' + n : String(n);
     }
 
+    function dateToKey(d) {
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    }
+
     function getTodayKey() {
-      const now = new Date();
-      return now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+      return dateToKey(new Date());
     }
 
     function formatTime(dateObj) {
@@ -1569,6 +1718,33 @@
       }, 5500);
     }
 
+    function loadHistoryMap() {
+      const prefix = getStoragePrefix();
+      try {
+        const raw = localStorage.getItem(prefix + 'history_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') return parsed;
+        }
+      } catch (e) {}
+      return {};
+    }
+
+    function saveHistoryMap(map) {
+      const prefix = getStoragePrefix();
+      try {
+        localStorage.setItem(prefix + 'history_v1', JSON.stringify(map));
+      } catch (e) {}
+    }
+
+    function syncDayIntoHistory(dayKey, mins) {
+      const map = loadHistoryMap();
+      const safeMins = Math.max(0, parseInt(mins || '0', 10) || 0);
+      map[dayKey] = safeMins;
+      saveHistoryMap(map);
+      return map;
+    }
+
     function loadState() {
       const today = getTodayKey();
       const prefix = getStoragePrefix();
@@ -1578,6 +1754,12 @@
       try {
         const savedDay = localStorage.getItem(prefix + 'day');
         if (savedDay !== today) {
+          if (savedDay) {
+            const prevMins = parseInt(localStorage.getItem(prefix + 'minutes') || '0', 10) || 0;
+            if (prevMins > 0) {
+              syncDayIntoHistory(savedDay, prevMins);
+            }
+          }
           localStorage.setItem(prefix + 'day', today);
           localStorage.setItem(prefix + 'minutes', '0');
           localStorage.setItem(prefix + 'sessions', '0');
@@ -1587,17 +1769,239 @@
         sess = parseInt(localStorage.getItem(prefix + 'sessions') || '0', 10) || 0;
         lastTxt = localStorage.getItem(prefix + 'last_text') || '';
       } catch (e) {}
+
+      const hMap = loadHistoryMap();
+      if (typeof hMap[today] === 'number' && hMap[today] > mins) {
+        mins = hMap[today];
+      } else if (mins > 0 || typeof hMap[today] === 'number') {
+        syncDayIntoHistory(today, mins);
+      }
+
       return { minutes: mins, sessions: sess, lastText: lastTxt };
     }
 
     function saveState(minutes, sessions, lastText) {
+      const today = getTodayKey();
       const prefix = getStoragePrefix();
       try {
-        localStorage.setItem(prefix + 'day', getTodayKey());
+        localStorage.setItem(prefix + 'day', today);
         localStorage.setItem(prefix + 'minutes', String(minutes));
         localStorage.setItem(prefix + 'sessions', String(sessions));
         localStorage.setItem(prefix + 'last_text', lastText);
       } catch (e) {}
+      syncDayIntoHistory(today, minutes);
+    }
+
+    function getMondayOfDate(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const dayOfWeek = d.getDay();
+      const diff = dayOfWeek === 0 ? -6 : (1 - dayOfWeek);
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function buildPeriodSeries(period, todayMins) {
+      const map = loadHistoryMap();
+      const now = new Date();
+      const todayKey = dateToKey(now);
+      map[todayKey] = Math.max(map[todayKey] || 0, todayMins || 0);
+
+      if (period === 'day') {
+        const points = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+          const key = dateToKey(d);
+          const val = parseInt(map[key] || '0', 10) || 0;
+          const shortLbl = i === 0 ? '今' : ((d.getMonth() + 1) + '/' + d.getDate());
+          points.push({ label: shortLbl, value: val });
+        }
+        const total = points.reduce(function (s, p) { return s + p.value; }, 0);
+        const avg = Math.round(total / points.length);
+        return {
+          points: points,
+          avgLabel: '近7日日均',
+          avgText: avg + ' 分/天',
+          totalLabel: '近7日累計',
+          totalText: total + ' 分',
+          unitText: '分鐘/天'
+        };
+      }
+
+      if (period === 'week') {
+        const thisMon = getMondayOfDate(now);
+        const points = [];
+        for (let w = 5; w >= 0; w--) {
+          const wStart = new Date(thisMon.getFullYear(), thisMon.getMonth(), thisMon.getDate() - w * 7);
+          let weekSum = 0;
+          for (let dIdx = 0; dIdx < 7; dIdx++) {
+            const cur = new Date(wStart.getFullYear(), wStart.getMonth(), wStart.getDate() + dIdx);
+            weekSum += (parseInt(map[dateToKey(cur)] || '0', 10) || 0);
+          }
+          const lbl = w === 0 ? '本週' : ((wStart.getMonth() + 1) + '/' + wStart.getDate() + '週');
+          points.push({ label: lbl, value: weekSum });
+        }
+        const total = points.reduce(function (s, p) { return s + p.value; }, 0);
+        const avgWeek = Math.round(total / points.length);
+        const avgDay = Math.round(total / (points.length * 7));
+        return {
+          points: points,
+          avgLabel: '近6週週均',
+          avgText: avgWeek + ' 分/週',
+          totalLabel: '近6週累計',
+          totalText: total + ' 分',
+          unitText: '分鐘/週（日均 ' + avgDay + ' 分）'
+        };
+      }
+
+      const points = [];
+      for (let m = 5; m >= 0; m--) {
+        const mStart = new Date(now.getFullYear(), now.getMonth() - m, 1);
+        const mEnd = new Date(now.getFullYear(), now.getMonth() - m + 1, 0);
+        let monthSum = 0;
+        for (let dayNum = 1; dayNum <= mEnd.getDate(); dayNum++) {
+          const cur = new Date(mStart.getFullYear(), mStart.getMonth(), dayNum);
+          monthSum += (parseInt(map[dateToKey(cur)] || '0', 10) || 0);
+        }
+        const lbl = m === 0 ? '本月' : ((mStart.getMonth() + 1) + '月');
+        points.push({ label: lbl, value: monthSum });
+      }
+      const total = points.reduce(function (s, p) { return s + p.value; }, 0);
+      const avgMonth = Math.round(total / points.length);
+      return {
+        points: points,
+        avgLabel: '近6月月均',
+        avgText: avgMonth + ' 分/月',
+        totalLabel: '近6月累計',
+        totalText: total + ' 分',
+        unitText: '分鐘/月'
+      };
+    }
+
+    function computeTrendStatus(points) {
+      const nonZero = points.filter(function (p) { return p.value > 0; });
+      if (nonZero.length < 2) {
+        return { cls: 'flat', text: '待累積', note: '目前累積天數或區間尚少，完成更多伸展後即可看出明確成長曲線。' };
+      }
+      const n = points.length;
+      const half = Math.max(1, Math.floor(n / 2));
+      let firstSum = 0;
+      let secondSum = 0;
+      for (let i = 0; i < half; i++) firstSum += points[i].value;
+      for (let j = n - half; j < n; j++) secondSum += points[j].value;
+      const firstAvg = firstSum / half;
+      const secondAvg = secondSum / half;
+      const diff = Math.round(secondAvg - firstAvg);
+
+      if (diff >= 5) {
+        return {
+          cls: 'up',
+          text: '📈 成長 +' + diff,
+          note: '後半段平均較前半段增加約 ' + diff + ' 分鐘，整體伸展運動量呈向上成長趨勢！'
+        };
+      }
+      if (diff <= -5) {
+        return {
+          cls: 'down',
+          text: '📉 回落 ' + diff,
+          note: '後半段平均較前半段減少約 ' + Math.abs(diff) + ' 分鐘，建議逐步恢復固定起身伸展節奏。'
+        };
+      }
+      return {
+        cls: 'flat',
+        text: '➡️ 穩健持平',
+        note: '前後區間表現相當穩定，維持目前節奏即可穩步累積健康效益。'
+      };
+    }
+
+    function renderTrendSvg(points, unitText) {
+      const svg = document.getElementById('trendSvg');
+      if (!svg) return;
+      const w = 360;
+      const h = 140;
+      const padL = 28;
+      const padR = 14;
+      const padT = 18;
+      const padB = 26;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      const maxVal = Math.max(10, ...points.map(function (p) { return p.value; }));
+      const stepX = points.length > 1 ? (plotW / (points.length - 1)) : 0;
+
+      const coords = points.map(function (p, idx) {
+        const x = points.length > 1 ? (padL + idx * stepX) : (padL + plotW / 2);
+        const y = padT + plotH - ((p.value / maxVal) * plotH);
+        return { x: x, y: y, value: p.value, label: p.label };
+      });
+
+      let linePath = '';
+      coords.forEach(function (c, i) {
+        linePath += (i === 0 ? 'M ' : ' L ') + c.x.toFixed(1) + ' ' + c.y.toFixed(1);
+      });
+
+      const areaPath = coords.length > 0
+        ? (linePath + ' L ' + coords[coords.length - 1].x.toFixed(1) + ' ' + (padT + plotH) + ' L ' + coords[0].x.toFixed(1) + ' ' + (padT + plotH) + ' Z')
+        : '';
+
+      const gridLines = [0, 0.5, 1].map(function (ratio) {
+        const gy = (padT + plotH * (1 - ratio)).toFixed(1);
+        const gVal = Math.round(maxVal * ratio);
+        return '<line x1="' + padL + '" y1="' + gy + '" x2="' + (w - padR) + '" y2="' + gy + '" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1" />' +
+               '<text x="' + (padL - 5) + '" y="' + (parseFloat(gy) + 3) + '" text-anchor="end" font-size="9" fill="#94a3b8" font-weight="700">' + gVal + '</text>';
+      }).join('');
+
+      const dotsAndLabels = coords.map(function (c) {
+        const valY = Math.max(11, c.y - 7).toFixed(1);
+        return '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="4" fill="#0d9488" stroke="#ffffff" stroke-width="1.8" />' +
+               '<text x="' + c.x.toFixed(1) + '" y="' + valY + '" text-anchor="middle" font-size="9.5" fill="#0f172a" font-weight="800">' + c.value + '</text>' +
+               '<text x="' + c.x.toFixed(1) + '" y="' + (h - 7) + '" text-anchor="middle" font-size="9.5" fill="#475569" font-weight="700">' + c.label + '</text>';
+      }).join('');
+
+      svg.innerHTML =
+        '<defs>' +
+          '<linearGradient id="trendFillGrad" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="#14b8a6" stop-opacity="0.28" />' +
+            '<stop offset="100%" stop-color="#14b8a6" stop-opacity="0.02" />' +
+          '</linearGradient>' +
+        '</defs>' +
+        '<text x="' + padL + '" y="10" font-size="9" fill="#64748b" font-weight="700">單位：' + unitText + '</text>' +
+        gridLines +
+        (areaPath ? '<path d="' + areaPath + '" fill="url(#trendFillGrad)" />' : '') +
+        (linePath ? '<path d="' + linePath + '" fill="none" stroke="#0d9488" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />' : '') +
+        dotsAndLabels;
+    }
+
+    function switchTrendPeriod(period) {
+      currentTrendPeriod = period;
+      ['day', 'week', 'month'].forEach(function (p) {
+        const btn = document.getElementById('tab' + p.charAt(0).toUpperCase() + p.slice(1));
+        if (btn) btn.classList.toggle('active', p === period);
+      });
+      renderTrendPanel(loadState().minutes);
+    }
+
+    function renderTrendPanel(todayMins) {
+      const data = buildPeriodSeries(currentTrendPeriod, todayMins);
+      const trend = computeTrendStatus(data.points);
+
+      const avgLbl = document.getElementById('statAvgLabel');
+      const avgVal = document.getElementById('statAvgVal');
+      const totLbl = document.getElementById('statTotalLabel');
+      const totVal = document.getElementById('statTotalVal');
+      const trdVal = document.getElementById('statTrendVal');
+      const noteEl = document.getElementById('trendNote');
+
+      if (avgLbl) avgLbl.textContent = data.avgLabel;
+      if (avgVal) avgVal.textContent = data.avgText;
+      if (totLbl) totLbl.textContent = data.totalLabel;
+      if (totVal) totVal.textContent = data.totalText;
+      if (trdVal) {
+        trdVal.textContent = trend.text;
+        trdVal.className = 'stat-mini-val ' + trend.cls;
+      }
+      if (noteEl) noteEl.textContent = trend.note;
+
+      renderTrendSvg(data.points, data.unitText);
     }
 
     function getTenMinStage(minutes) {
@@ -1702,6 +2106,7 @@
 
       updateSegmentsBar(state.minutes);
       renderCelebrationBanner(state.minutes);
+      renderTrendPanel(state.minutes);
 
       const progEl = document.getElementById('progressText');
       if (progEl) {
@@ -1869,7 +2274,7 @@
     }
 
     function resetToday() {
-      if (!confirm('確定要將今日累計分鐘數歸零嗎？')) return;
+      if (!confirm('確定要將今日累計分鐘數歸零嗎？（歷史日／週／月紀錄會保留）')) return;
       dismissCompletionAlert();
       extraSessionNotice = '';
       lastLocalUpdateMs = Date.now();
