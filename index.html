@@ -339,15 +339,29 @@
       55% { transform: scale(1.16); opacity: 1; }
       100% { transform: scale(1); opacity: 1; }
     }
-    .btn-cancel {
-      background: #f1f5f9;
-      color: #334155;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 7px 14px;
-      font-size: 0.88rem;
-      font-weight: 700;
+    .marquee-cancel-bar {
+      width: 100%;
+      overflow: hidden;
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      border-radius: 999px;
+      padding: 7px 12px;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+    }
+    .marquee-track {
+      display: inline-block;
+      white-space: nowrap;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #15803d;
+      animation: marqueeScroll 8s linear infinite;
+      padding-left: 100%;
+    }
+    @keyframes marqueeScroll {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-200%); }
     }
     .done-alert-box {
       display: none;
@@ -758,7 +772,9 @@
         <div id="timerBox" class="timer-box">
           <div id="timerLabel" class="timer-label">伸展計時中...</div>
           <div id="timerClock" class="timer-clock">01:00</div>
-          <button type="button" class="btn-cancel" onclick="cancelTimer()">取消並結算已過整分</button>
+          <div class="marquee-cancel-bar" onclick="cancelTimer()" title="點擊可取消並結算已過整分">
+            <span class="marquee-track">運動是最好的藥 運動治百病 ・ 運動是最好的藥 運動治百病</span>
+          </div>
         </div>
 
         <div id="doneAlertBox" class="done-alert-box">
@@ -1236,6 +1252,7 @@
           clockEl.classList.remove('final-five');
           void clockEl.offsetWidth;
           clockEl.classList.add('final-five');
+          if (soundEnabled) ensureAudioReady();
         }
         document.title = '🔥 ' + remainSec + '！' + timerObj.label;
       } else {
@@ -1296,11 +1313,21 @@
     }
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && titleBlinkInterval) {
-        setTimeout(stopTitleBlink, 1800);
+      if (!document.hidden) {
+        renderUI();
+        if (titleBlinkInterval) {
+          setTimeout(stopTitleBlink, 1800);
+        }
+        if (soundEnabled) {
+          ensureAudioReady();
+        }
       }
-      if (!document.hidden && soundEnabled && audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
-        try { audioCtx.resume(); } catch (e) {}
+    });
+
+    window.addEventListener('pageshow', function () {
+      renderUI();
+      if (soundEnabled) {
+        ensureAudioReady();
       }
     });
 
@@ -1316,7 +1343,7 @@
       }
     }
 
-    function resetAndUnlockAudio() {
+    function ensureAudioReady() {
       if (!soundEnabled) return null;
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1339,29 +1366,27 @@
     }
 
     function pulseKeepAlive() {
-      if (!soundEnabled || !audioCtx) return;
+      if (!soundEnabled) return;
       try {
-        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
-          audioCtx.resume();
-        }
-        if (audioCtx.state !== 'running') return;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        const now = audioCtx.currentTime;
+        const ctx = ensureAudioReady();
+        if (!ctx || ctx.state !== 'running') return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const now = ctx.currentTime;
         osc.type = 'sine';
         osc.frequency.setValueAtTime(120, now);
-        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.setValueAtTime(0.0002, now);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(ctx.destination);
         osc.start(now);
-        osc.stop(now + 0.04);
+        osc.stop(now + 0.05);
       } catch (e) {}
     }
 
     function startAudioKeepAlive() {
       stopAudioKeepAlive();
       if (!soundEnabled) return;
-      resetAndUnlockAudio();
+      ensureAudioReady();
       pulseKeepAlive();
       keepAliveInterval = setInterval(function () {
         if (!soundEnabled) {
@@ -1369,7 +1394,7 @@
           return;
         }
         pulseKeepAlive();
-      }, 5000);
+      }, 4000);
     }
 
     function stopAudioKeepAlive() {
@@ -1389,7 +1414,7 @@
         if (activeTimer) {
           startAudioKeepAlive();
         } else {
-          resetAndUnlockAudio();
+          ensureAudioReady();
         }
         addLog('🔔 已開啟計時結束響鈴（無閃爍畫面）');
       } else {
@@ -1398,21 +1423,65 @@
       }
     }
 
+    function playFallbackWavChime() {
+      try {
+        const sampleRate = 22050;
+        const duration = 0.85;
+        const numSamples = Math.floor(sampleRate * duration);
+        const buffer = new ArrayBuffer(44 + numSamples * 2);
+        const view = new DataView(buffer);
+
+        function writeStr(offset, str) {
+          for (let i = 0; i < str.length; i++) {
+            view.setUint8(offset + i, str.charCodeAt(i));
+          }
+        }
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + numSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, numSamples * 2, true);
+
+        const freqs = [523.25, 659.25, 783.99, 1046.5];
+        for (let i = 0; i < numSamples; i++) {
+          const t = i / sampleRate;
+          const idx = Math.min(freqs.length - 1, Math.floor(t / 0.2));
+          const localT = t - idx * 0.2;
+          const env = localT >= 0 && localT < 0.34 ? Math.sin(Math.min(1, localT / 0.34) * Math.PI) * 0.55 : 0;
+          const sample = Math.sin(2 * Math.PI * freqs[idx] * t) * env;
+          view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.floor(sample * 32767))), true);
+        }
+
+        const blob = new Blob([buffer], { type: 'audio/wav' });
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.volume = 1.0;
+        audio.play().catch(function () {});
+        setTimeout(function () {
+          try { URL.revokeObjectURL(url); } catch (e) {}
+        }, 2500);
+      } catch (e) {}
+    }
+
     function playCompletionChime() {
       if (!soundEnabled) {
         addLog('🔕 靜音模式已開啟，改以閃爍畫面提醒');
         return;
       }
+      playFallbackWavChime();
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        if (!audioCtx || audioCtx.state === 'closed') audioCtx = new AudioCtx();
-        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
-          audioCtx.resume();
-        }
-        const ctx = audioCtx;
+        const ctx = ensureAudioReady();
+        if (!ctx) return;
         const notes = [523.25, 659.25, 783.99, 1046.5];
-        const baseTime = ctx.currentTime + 0.05;
+        const baseTime = ctx.currentTime + 0.03;
         notes.forEach(function (freq, idx) {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -1421,7 +1490,7 @@
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(freq, startTime);
           gain.gain.setValueAtTime(0.001, startTime);
-          gain.gain.exponentialRampToValueAtTime(0.45, startTime + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.5, startTime + 0.03);
           gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -1808,9 +1877,11 @@
             if (data.day === getTodayKey() && typeof data.minutes === 'number') {
               if (typeof data.updatedAt === 'number' && data.updatedAt < lastLocalUpdateMs) return;
               const current = loadState();
-              if (data.minutes < current.minutes && (Date.now() - lastLocalUpdateMs) < 10000) return;
-              saveState(data.minutes, data.sessions || 0, data.lastText || '');
-              renderUI();
+              if (data.minutes < current.minutes && (Date.now() - lastLocalUpdateMs) < 15000) return;
+              if (data.minutes >= current.minutes || (typeof data.updatedAt === 'number' && data.updatedAt > lastLocalUpdateMs)) {
+                saveState(data.minutes, data.sessions || 0, data.lastText || '');
+                renderUI();
+              }
             }
           } catch (e) {}
         });
