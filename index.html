@@ -342,26 +342,57 @@
     .marquee-cancel-bar {
       width: 100%;
       overflow: hidden;
-      background: #f0fdf4;
-      border: 1px solid #86efac;
-      border-radius: 999px;
-      padding: 7px 12px;
+      background: linear-gradient(90deg, #dcfce7 0%, #e0f2fe 50%, #fef3c7 100%);
+      border: 2px solid #4ade80;
+      border-radius: 14px;
+      padding: 9px 0;
       cursor: pointer;
       display: flex;
       align-items: center;
+      position: relative;
+      box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.7);
     }
     .marquee-track {
-      display: inline-block;
+      display: flex;
+      width: max-content;
       white-space: nowrap;
+      animation: seamlessMarquee 16s linear infinite;
+      will-change: transform;
+    }
+    .marquee-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font-size: 0.92rem;
       font-weight: 800;
-      color: #15803d;
-      animation: marqueeScroll 8s linear infinite;
-      padding-left: 100%;
+      color: #0f766e;
+      padding-right: 36px;
     }
-    @keyframes marqueeScroll {
+    .marquee-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+      animation: iconBounce 1.4s ease-in-out infinite;
+    }
+    .marquee-icon.spin {
+      animation: iconSpin 2.6s linear infinite;
+    }
+    @keyframes iconBounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-3px) scale(1.12); }
+    }
+    @keyframes iconSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes seamlessMarquee {
       0% { transform: translateX(0%); }
-      100% { transform: translateX(-200%); }
+      100% { transform: translateX(-50%); }
     }
     .done-alert-box {
       display: none;
@@ -773,7 +804,22 @@
           <div id="timerLabel" class="timer-label">伸展計時中...</div>
           <div id="timerClock" class="timer-clock">01:00</div>
           <div class="marquee-cancel-bar" onclick="cancelTimer()" title="點擊可取消並結算已過整分">
-            <span class="marquee-track">運動是最好的藥 運動治百病 ・ 運動是最好的藥 運動治百病</span>
+            <div class="marquee-track">
+              <span class="marquee-item">
+                <span class="marquee-icon">🏃‍♀️</span>
+                <span>運動是最好的藥 Exercise is the best medicine.</span>
+                <span class="marquee-icon spin">💊</span>
+                <span>運動是良藥 Exercise is medicine.</span>
+                <span class="marquee-icon">🌿</span>
+              </span>
+              <span class="marquee-item">
+                <span class="marquee-icon">🏃‍♀️</span>
+                <span>運動是最好的藥 Exercise is the best medicine.</span>
+                <span class="marquee-icon spin">💊</span>
+                <span>運動是良藥 Exercise is medicine.</span>
+                <span class="marquee-icon">🌿</span>
+              </span>
+            </div>
           </div>
         </div>
 
