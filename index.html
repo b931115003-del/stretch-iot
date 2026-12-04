@@ -1299,6 +1299,9 @@
       if (!document.hidden && titleBlinkInterval) {
         setTimeout(stopTitleBlink, 1800);
       }
+      if (!document.hidden && soundEnabled && audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+        try { audioCtx.resume(); } catch (e) {}
+      }
     });
 
     function updateBellButtonUI() {
@@ -1318,11 +1321,9 @@
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
-        if (audioCtx) {
-          try { audioCtx.close(); } catch (e) {}
-          audioCtx = null;
+        if (!audioCtx || audioCtx.state === 'closed') {
+          audioCtx = new AudioCtx();
         }
-        audioCtx = new AudioCtx();
         if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
           audioCtx.resume();
         }
@@ -1405,7 +1406,7 @@
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
-        if (!audioCtx) audioCtx = new AudioCtx();
+        if (!audioCtx || audioCtx.state === 'closed') audioCtx = new AudioCtx();
         if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
           audioCtx.resume();
         }
