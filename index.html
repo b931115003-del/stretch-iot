@@ -978,11 +978,11 @@
 
           <div class="stats-strip">
             <div class="stat-mini">
-              <div id="statAvgLabel" class="stat-mini-label">近7日平均</div>
-              <div id="statAvgVal" class="stat-mini-val">0 分</div>
+              <div id="statAvgLabel" class="stat-mini-label">近7日日均</div>
+              <div id="statAvgVal" class="stat-mini-val">0 分/天</div>
             </div>
             <div class="stat-mini">
-              <div id="statTotalLabel" class="stat-mini-label">區間累計</div>
+              <div id="statTotalLabel" class="stat-mini-label">近7日累計</div>
               <div id="statTotalVal" class="stat-mini-val">0 分</div>
             </div>
             <div class="stat-mini">
@@ -1070,6 +1070,7 @@
     let lastRenderedUrgentSec = null;
     let audioCtx = null;
     let lastLocalUpdateMs = 0;
+    let manualResetAtMs = 0;
     let extraSessionNotice = '';
     let soundEnabled = true;
     let currentTrendPeriod = 'day';
@@ -1398,6 +1399,20 @@
       }
     }
 
+    async function syncFromCloudToday() {
+      if ((Date.now() - manualResetAtMs) < 10000) return;
+      const res = await callGasJson('action=get_today&day=' + encodeURIComponent(getTodayKey()));
+      if (!res || !res.ok) return;
+      const cloudMins = parseInt(res.totalMinutes || res.minutes || '0', 10) || 0;
+      if (cloudMins <= 0) return;
+      const cur = loadState();
+      if (cloudMins > cur.minutes) {
+        const mergedLast = res.lastText || cur.lastText || ('雲端同步累計 ' + cloudMins + ' 分鐘');
+        saveState(cloudMins, Math.max(cur.sessions || 0, parseInt(res.sessions || '0', 10) || 1), mergedLast, { forceSet: true });
+        renderUI();
+      }
+    }
+
     function stopTitleBlink() {
       if (titleBlinkInterval) {
         clearInterval(titleBlinkInterval);
@@ -1510,6 +1525,7 @@
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {
         renderUI();
+        syncFromCloudToday();
         if (titleBlinkInterval) {
           setTimeout(stopTitleBlink, 1800);
         }
@@ -1521,6 +1537,7 @@
 
     window.addEventListener('pageshow', function () {
       renderUI();
+      syncFromCloudToday();
       if (soundEnabled) {
         ensureAudioReady();
       }
@@ -1737,10 +1754,14 @@
       } catch (e) {}
     }
 
-    function syncDayIntoHistory(dayKey, mins) {
+    function syncDayIntoHistory(dayKey, mins, forceSet) {
       const map = loadHistoryMap();
       const safeMins = Math.max(0, parseInt(mins || '0', 10) || 0);
-      map[dayKey] = safeMins;
+      if (forceSet) {
+        map[dayKey] = safeMins;
+      } else {
+        map[dayKey] = Math.max(parseInt(map[dayKey] || '0', 10) || 0, safeMins);
+      }
       saveHistoryMap(map);
       return map;
     }
@@ -1757,7 +1778,7 @@
           if (savedDay) {
             const prevMins = parseInt(localStorage.getItem(prefix + 'minutes') || '0', 10) || 0;
             if (prevMins > 0) {
-              syncDayIntoHistory(savedDay, prevMins);
+              syncDayIntoHistory(savedDay, prevMins, false);
             }
           }
           localStorage.setItem(prefix + 'day', today);
@@ -1773,23 +1794,28 @@
       const hMap = loadHistoryMap();
       if (typeof hMap[today] === 'number' && hMap[today] > mins) {
         mins = hMap[today];
-      } else if (mins > 0 || typeof hMap[today] === 'number') {
-        syncDayIntoHistory(today, mins);
+        try {
+          localStorage.setItem(prefix + 'minutes', String(mins));
+        } catch (e) {}
+      } else if (mins > 0) {
+        syncDayIntoHistory(today, mins, false);
       }
 
       return { minutes: mins, sessions: sess, lastText: lastTxt };
     }
 
-    function saveState(minutes, sessions, lastText) {
+    function saveState(minutes, sessions, lastText, options) {
+      const opts = options || { forceSet: false };
       const today = getTodayKey();
       const prefix = getStoragePrefix();
+      const hMap = syncDayIntoHistory(today, minutes, opts.forceSet);
+      const finalMins = opts.forceSet ? Math.max(0, minutes) : Math.max(minutes, parseInt(hMap[today] || '0', 10) || 0);
       try {
         localStorage.setItem(prefix + 'day', today);
-        localStorage.setItem(prefix + 'minutes', String(minutes));
+        localStorage.setItem(prefix + 'minutes', String(finalMins));
         localStorage.setItem(prefix + 'sessions', String(sessions));
         localStorage.setItem(prefix + 'last_text', lastText);
       } catch (e) {}
-      syncDayIntoHistory(today, minutes);
     }
 
     function getMondayOfDate(dateObj) {
@@ -1804,7 +1830,7 @@
       const map = loadHistoryMap();
       const now = new Date();
       const todayKey = dateToKey(now);
-      map[todayKey] = Math.max(map[todayKey] || 0, todayMins || 0);
+      map[todayKey] = Math.max(parseInt(map[todayKey] || '0', 10) || 0, todayMins || 0);
 
       if (period === 'day') {
         const points = [];
@@ -2227,7 +2253,7 @@
       }
 
       lastLocalUpdateMs = Date.now();
-      saveState(newMinutes, newSessions, lastText);
+      saveState(newMinutes, newSessions, lastText, { forceSet: true });
       renderUI();
 
       if (newMinutes >= 60) {
@@ -2278,7 +2304,8 @@
       dismissCompletionAlert();
       extraSessionNotice = '';
       lastLocalUpdateMs = Date.now();
-      saveState(0, 0, '');
+      manualResetAtMs = lastLocalUpdateMs;
+      saveState(0, 0, '', { forceSet: true });
       renderUI();
       addLog('🔄 今日伸展分鐘數已手動歸零');
 
@@ -2326,11 +2353,10 @@
           try {
             const data = JSON.parse(message.toString());
             if (data.day === getTodayKey() && typeof data.minutes === 'number') {
-              if (typeof data.updatedAt === 'number' && data.updatedAt < lastLocalUpdateMs) return;
+              if ((Date.now() - manualResetAtMs) < 10000 && data.minutes > 0) return;
               const current = loadState();
-              if (data.minutes < current.minutes && (Date.now() - lastLocalUpdateMs) < 15000) return;
-              if (data.minutes >= current.minutes || (typeof data.updatedAt === 'number' && data.updatedAt > lastLocalUpdateMs)) {
-                saveState(data.minutes, data.sessions || 0, data.lastText || '');
+              if (data.minutes > current.minutes) {
+                saveState(data.minutes, Math.max(current.sessions || 0, data.sessions || 0), data.lastText || current.lastText || '', { forceSet: false });
                 renderUI();
               }
             }
@@ -2350,6 +2376,7 @@
     updateBellButtonUI();
     addLog('✅ 運動伸展計時看板已啟動');
     renderUI();
+    syncFromCloudToday();
     initMqtt();
   </script>
 </body>
