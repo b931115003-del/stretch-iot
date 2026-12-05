@@ -1522,44 +1522,64 @@
       stopTitleBlink();
     }
 
-    function settleElapsedWholeMinutes(sourceReason) {
+    function syncActiveTimerOnReturn() {
       if (!activeTimer) return;
+      const now = Date.now();
+      const remainSec = Math.ceil((activeTimer.endAtMs - now) / 1000);
 
-      const elapsedSec = Math.max(0, Math.floor((Date.now() - activeTimer.startedAtMs) / 1000));
-      const completedWholeMins = Math.min(activeTimer.minutes, Math.floor(elapsedSec / 60));
-
-      if (countdownInterval) {
-        clearInterval(countdownInterval);
-        countdownInterval = null;
+      if (remainSec <= 0) {
+        if (countdownInterval) {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+        }
+        const finished = activeTimer;
+        activeTimer = null;
+        resetCountdownVisual();
+        const timerBoxEl = document.getElementById('timerBox');
+        if (timerBoxEl) timerBoxEl.classList.remove('active');
+        setTimerButtonsDisabled(false);
+        stopAudioKeepAlive();
+        playCompletionChime();
+        triggerVisualCompletionAlert(finished.minutes, finished.label);
+        completeStretchTimer(finished.minutes, finished.label, { partial: false });
+        return;
       }
-      stopAudioKeepAlive();
-
-      const current = activeTimer;
-      activeTimer = null;
-      resetCountdownVisual();
 
       const timerBoxEl = document.getElementById('timerBox');
-      if (timerBoxEl) timerBoxEl.classList.remove('active');
-      setTimerButtonsDisabled(false);
-      document.title = BASE_PAGE_TITLE;
+      if (timerBoxEl) timerBoxEl.classList.add('active');
+      setTimerButtonsDisabled(true);
+      updateCountdownDisplay(remainSec, activeTimer);
 
-      if (completedWholeMins >= 1) {
-        addLog('✂️ ' + sourceReason + '（已進行 ' + Math.floor(elapsedSec / 60) + ' 分 ' + (elapsedSec % 60) + ' 秒），自動保留已滿整分的 ' + completedWholeMins + ' 分鐘');
-        completeStretchTimer(completedWholeMins, current.label + '（中途結算）', { partial: true });
-      } else {
-        addLog('⏹️ ' + sourceReason + '（未滿 1 分鐘，未計入累計）');
-        notifyGasAction('action=cancel_no_credit');
+      if (!countdownInterval) {
+        countdownInterval = setInterval(function () {
+          if (!activeTimer) return;
+          const curRemainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
+          if (curRemainSec <= 0) {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+            const finished = activeTimer;
+            activeTimer = null;
+            resetCountdownVisual();
+            const box = document.getElementById('timerBox');
+            if (box) box.classList.remove('active');
+            setTimerButtonsDisabled(false);
+            stopAudioKeepAlive();
+            playCompletionChime();
+            triggerVisualCompletionAlert(finished.minutes, finished.label);
+            completeStretchTimer(finished.minutes, finished.label, { partial: false });
+          } else {
+            updateCountdownDisplay(curRemainSec, activeTimer);
+          }
+        }, 250);
       }
     }
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
-        if (activeTimer) {
-          settleElapsedWholeMinutes('畫面切換或離開');
-        }
         return;
       }
 
+      syncActiveTimerOnReturn();
       renderUI();
       syncFromCloudToday();
       if (titleBlinkInterval) {
@@ -1571,12 +1591,18 @@
     });
 
     window.addEventListener('pagehide', function () {
-      if (activeTimer) {
-        settleElapsedWholeMinutes('視窗關閉或離開');
+      if (!activeTimer) return;
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - activeTimer.startedAtMs) / 1000));
+      const completedWholeMins = Math.min(activeTimer.minutes, Math.floor(elapsedSec / 60));
+      if (completedWholeMins >= 1) {
+        const current = activeTimer;
+        activeTimer = null;
+        completeStretchTimer(completedWholeMins, current.label + '（離場結算）', { partial: true });
       }
     });
 
     window.addEventListener('pageshow', function () {
+      syncActiveTimerOnReturn();
       renderUI();
       syncFromCloudToday();
       if (soundEnabled) {
@@ -2250,10 +2276,6 @@
           updateCountdownDisplay(remainSec, activeTimer);
         }
       }, 250);
-    }
-
-    function cancelTimer() {
-      settleElapsedWholeMinutes('點擊取消結算');
     }
 
     async function completeStretchTimer(addMin, label, options) {
