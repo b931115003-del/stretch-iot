@@ -629,6 +629,22 @@
       opacity: 0.55;
       cursor: not-allowed;
     }
+    .backup-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-backup {
+      border: 1px solid #99f6e4;
+      background: #f0fdfa;
+      color: #0f766e;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
 
     .progress-header {
       display: flex;
@@ -1000,6 +1016,11 @@
           </div>
 
           <button id="btnReset" type="button" class="btn-reset-sm" onclick="resetToday()">🔄 歸零今日累計（保留歷史紀錄）</button>
+
+          <div class="backup-row">
+            <button type="button" class="btn-backup" onclick="exportHistoryBackup()">📤 複製歷史紀錄代碼</button>
+            <button type="button" class="btn-backup" onclick="importHistoryBackup()">📥 貼上還原歷史紀錄</button>
+          </div>
         </div>
       </div>
 
@@ -1339,6 +1360,62 @@
       }
     }
 
+    function exportHistoryBackup() {
+      const map = loadHistoryMap();
+      const todayState = loadState();
+      const todayKey = getTodayKey();
+      map[todayKey] = Math.max(parseInt(map[todayKey] || '0', 10) || 0, todayState.minutes || 0);
+      const payload = JSON.stringify({
+        userId: userProfile.userId,
+        history: map,
+        todayMinutes: todayState.minutes,
+        todaySessions: todayState.sessions,
+        todayLastText: todayState.lastText
+      });
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(payload).then(function () {
+          alert('已複製歷史紀錄代碼！\n\n請切到「主畫面捷徑」點選「📥 貼上還原歷史紀錄」貼上即可同步昨天與過往累計。');
+        }).catch(function () {
+          prompt('請全選複製以下歷史紀錄代碼：', payload);
+        });
+      } else {
+        prompt('請全選複製以下歷史紀錄代碼：', payload);
+      }
+    }
+
+    function importHistoryBackup() {
+      const raw = prompt('請貼上從舊畫面複製的「歷史紀錄代碼」：');
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw.trim());
+        const incomingMap = (parsed && parsed.history && typeof parsed.history === 'object') ? parsed.history : parsed;
+        if (!incomingMap || typeof incomingMap !== 'object') {
+          alert('格式不正確，請重新複製完整的歷史紀錄代碼。');
+          return;
+        }
+        const currentMap = loadHistoryMap();
+        Object.keys(incomingMap).forEach(function (dayKey) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) {
+            const val = parseInt(incomingMap[dayKey] || '0', 10) || 0;
+            currentMap[dayKey] = Math.max(parseInt(currentMap[dayKey] || '0', 10) || 0, val);
+          }
+        });
+        saveHistoryMap(currentMap);
+
+        const todayKey = getTodayKey();
+        const curState = loadState();
+        const mergedToday = Math.max(curState.minutes, parseInt(currentMap[todayKey] || '0', 10) || 0);
+        const mergedSessions = Math.max(curState.sessions, parseInt(parsed.todaySessions || '0', 10) || 0);
+        const mergedLast = curState.lastText || parsed.todayLastText || '';
+        saveState(mergedToday, mergedSessions, mergedLast, { forceSet: false });
+        renderUI();
+        addLog('📥 已成功還原並合併歷史伸展紀錄！');
+        alert('歷史紀錄已成功還原並合併！');
+      } catch (e) {
+        alert('無法讀取代碼，請確認貼上內容完整無缺字。');
+      }
+    }
+
     function pad2(n) {
       return n < 10 ? '0' + n : String(n);
     }
@@ -1571,6 +1648,36 @@
             updateCountdownDisplay(curRemainSec, activeTimer);
           }
         }, 250);
+      }
+    }
+
+    function cancelTimer() {
+      if (!activeTimer) return;
+
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - activeTimer.startedAtMs) / 1000));
+      const completedWholeMins = Math.min(activeTimer.minutes, Math.floor(elapsedSec / 60));
+
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      stopAudioKeepAlive();
+
+      const current = activeTimer;
+      activeTimer = null;
+      resetCountdownVisual();
+
+      const timerBoxEl = document.getElementById('timerBox');
+      if (timerBoxEl) timerBoxEl.classList.remove('active');
+      setTimerButtonsDisabled(false);
+      document.title = BASE_PAGE_TITLE;
+
+      if (completedWholeMins >= 1) {
+        addLog('✂️ 點擊取消結算（已進行 ' + Math.floor(elapsedSec / 60) + ' 分 ' + (elapsedSec % 60) + ' 秒），保留已滿整分的 ' + completedWholeMins + ' 分鐘');
+        completeStretchTimer(completedWholeMins, current.label + '（中途結算）', { partial: true });
+      } else {
+        addLog('⏹️ 已取消 ' + current.minutes + ' 分鐘計時（未滿 1 分鐘，未計入累計）');
+        notifyGasAction('action=cancel_no_credit');
       }
     }
 
