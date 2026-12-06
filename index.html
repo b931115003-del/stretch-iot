@@ -1185,6 +1185,32 @@
       return userProfile.userId === 'default' ? 'stretch_' : ('stretch_' + userProfile.userId + '_');
     }
 
+    function getActiveTimerStorageKey() {
+      return getStoragePrefix() + 'active_timer_v1';
+    }
+
+    function saveActiveTimerToStorage(timerObj) {
+      try {
+        if (timerObj) {
+          localStorage.setItem(getActiveTimerStorageKey(), JSON.stringify(timerObj));
+        } else {
+          localStorage.removeItem(getActiveTimerStorageKey());
+        }
+      } catch (e) {}
+    }
+
+    function loadActiveTimerFromStorage() {
+      try {
+        const raw = localStorage.getItem(getActiveTimerStorageKey());
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.endAtMs === 'number' && typeof parsed.minutes === 'number') {
+          return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
     function toggleOptionalPanel() {
       const panel = document.getElementById('optionalPanel');
       const btn = document.getElementById('optionalToggleBtn');
@@ -1599,26 +1625,33 @@
       stopTitleBlink();
     }
 
-    function syncActiveTimerOnReturn() {
-      if (!activeTimer) return;
-      const now = Date.now();
-      const remainSec = Math.ceil((activeTimer.endAtMs - now) / 1000);
+    function finishActiveTimer(finishedObj) {
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      activeTimer = null;
+      saveActiveTimerToStorage(null);
+      resetCountdownVisual();
+      const timerBoxEl = document.getElementById('timerBox');
+      if (timerBoxEl) timerBoxEl.classList.remove('active');
+      setTimerButtonsDisabled(false);
+      stopAudioKeepAlive();
+      playCompletionChime();
+      triggerVisualCompletionAlert(finishedObj.minutes, finishedObj.label);
+      completeStretchTimer(finishedObj.minutes, finishedObj.label, { partial: false });
+    }
 
+    function restoreOrSyncTimer() {
+      if (!activeTimer) {
+        activeTimer = loadActiveTimerFromStorage();
+      }
+      if (!activeTimer) return;
+
+      const remainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
       if (remainSec <= 0) {
-        if (countdownInterval) {
-          clearInterval(countdownInterval);
-          countdownInterval = null;
-        }
         const finished = activeTimer;
-        activeTimer = null;
-        resetCountdownVisual();
-        const timerBoxEl = document.getElementById('timerBox');
-        if (timerBoxEl) timerBoxEl.classList.remove('active');
-        setTimerButtonsDisabled(false);
-        stopAudioKeepAlive();
-        playCompletionChime();
-        triggerVisualCompletionAlert(finished.minutes, finished.label);
-        completeStretchTimer(finished.minutes, finished.label, { partial: false });
+        finishActiveTimer(finished);
         return;
       }
 
@@ -1629,33 +1662,29 @@
 
       if (!countdownInterval) {
         countdownInterval = setInterval(function () {
-          if (!activeTimer) return;
-          const curRemainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
-          if (curRemainSec <= 0) {
+          const current = activeTimer || loadActiveTimerFromStorage();
+          if (!current) {
             clearInterval(countdownInterval);
             countdownInterval = null;
-            const finished = activeTimer;
-            activeTimer = null;
-            resetCountdownVisual();
-            const box = document.getElementById('timerBox');
-            if (box) box.classList.remove('active');
-            setTimerButtonsDisabled(false);
-            stopAudioKeepAlive();
-            playCompletionChime();
-            triggerVisualCompletionAlert(finished.minutes, finished.label);
-            completeStretchTimer(finished.minutes, finished.label, { partial: false });
+            return;
+          }
+          activeTimer = current;
+          const curRemainSec = Math.ceil((current.endAtMs - Date.now()) / 1000);
+          if (curRemainSec <= 0) {
+            finishActiveTimer(current);
           } else {
-            updateCountdownDisplay(curRemainSec, activeTimer);
+            updateCountdownDisplay(curRemainSec, current);
           }
         }, 250);
       }
     }
 
     function cancelTimer() {
-      if (!activeTimer) return;
+      const current = activeTimer || loadActiveTimerFromStorage();
+      if (!current) return;
 
-      const elapsedSec = Math.max(0, Math.floor((Date.now() - activeTimer.startedAtMs) / 1000));
-      const completedWholeMins = Math.min(activeTimer.minutes, Math.floor(elapsedSec / 60));
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - current.startedAtMs) / 1000));
+      const completedWholeMins = Math.min(current.minutes, Math.floor(elapsedSec / 60));
 
       if (countdownInterval) {
         clearInterval(countdownInterval);
@@ -1663,8 +1692,8 @@
       }
       stopAudioKeepAlive();
 
-      const current = activeTimer;
       activeTimer = null;
+      saveActiveTimerToStorage(null);
       resetCountdownVisual();
 
       const timerBoxEl = document.getElementById('timerBox');
@@ -1683,10 +1712,13 @@
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
+        if (activeTimer) {
+          saveActiveTimerToStorage(activeTimer);
+        }
         return;
       }
 
-      syncActiveTimerOnReturn();
+      restoreOrSyncTimer();
       renderUI();
       syncFromCloudToday();
       if (titleBlinkInterval) {
@@ -1698,18 +1730,13 @@
     });
 
     window.addEventListener('pagehide', function () {
-      if (!activeTimer) return;
-      const elapsedSec = Math.max(0, Math.floor((Date.now() - activeTimer.startedAtMs) / 1000));
-      const completedWholeMins = Math.min(activeTimer.minutes, Math.floor(elapsedSec / 60));
-      if (completedWholeMins >= 1) {
-        const current = activeTimer;
-        activeTimer = null;
-        completeStretchTimer(completedWholeMins, current.label + '（離場結算）', { partial: true });
+      if (activeTimer) {
+        saveActiveTimerToStorage(activeTimer);
       }
     });
 
     window.addEventListener('pageshow', function () {
-      syncActiveTimerOnReturn();
+      restoreOrSyncTimer();
       renderUI();
       syncFromCloudToday();
       if (soundEnabled) {
@@ -2354,6 +2381,7 @@
       const startedAtMs = Date.now();
       const endAtMs = startedAtMs + totalSeconds * 1000;
       activeTimer = { minutes: minutes, label: label, startedAtMs: startedAtMs, endAtMs: endAtMs };
+      saveActiveTimerToStorage(activeTimer);
       resetCountdownVisual();
 
       setTimerButtonsDisabled(true);
@@ -2364,23 +2392,18 @@
       notifyGasAction('action=start&minutes=' + minutes);
 
       countdownInterval = setInterval(function () {
-        if (!activeTimer) return;
-        const remainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
-
-        if (remainSec <= 0) {
+        const current = activeTimer || loadActiveTimerFromStorage();
+        if (!current) {
           clearInterval(countdownInterval);
           countdownInterval = null;
-          const finished = activeTimer;
-          activeTimer = null;
-          resetCountdownVisual();
-          document.getElementById('timerBox').classList.remove('active');
-          setTimerButtonsDisabled(false);
-          playCompletionChime();
-          stopAudioKeepAlive();
-          triggerVisualCompletionAlert(finished.minutes, finished.label);
-          completeStretchTimer(finished.minutes, finished.label, { partial: false });
+          return;
+        }
+        activeTimer = current;
+        const remainSec = Math.ceil((current.endAtMs - Date.now()) / 1000);
+        if (remainSec <= 0) {
+          finishActiveTimer(current);
         } else {
-          updateCountdownDisplay(remainSec, activeTimer);
+          updateCountdownDisplay(remainSec, current);
         }
       }, 250);
     }
@@ -2524,6 +2547,7 @@
     renderUI();
     syncFromCloudToday();
     initMqtt();
+    restoreOrSyncTimer();
   </script>
 </body>
 </html>
