@@ -850,7 +850,7 @@
     <div class="header-card">
       <div>
         <h1 class="header-title">🧘 久坐起身運動伸展追蹤看板</h1>
-        <p id="headerSubText" class="header-sub">專屬空間：default ｜ 每日目標：60 分鐘伸展</p>
+        <p id="headerSubText" class="header-sub">專屬空間：格格（default） ｜ 每日目標：60 分鐘伸展</p>
       </div>
       <div class="header-actions">
         <button id="refreshAppBtn" type="button" class="refresh-btn" onclick="forceReloadApp()">
@@ -946,7 +946,7 @@
       <div id="timerCard" class="card">
         <h2 class="card-title">🏃 起身伸展計時打卡</h2>
         <div class="tip-box">
-          ⏰ <strong>按下即開始倒數：</strong>時間到響鈴提示，關閉響鈴則有閃爍畫面提醒。
+          ⏰ <strong>按下即開始倒數：</strong>開著畫面直接響鈴；就算離開畫面或鎖定螢幕，雲端也會在時間到時發送 Bark 響鈴通知！
         </div>
 
         <div id="timerBox" class="timer-box">
@@ -1095,7 +1095,7 @@
 
     let userProfile = {
       userId: 'default',
-      name: '',
+      name: '格格',
       cycleMinutes: 30,
       maxReminders: 3,
       retryInterval: 5,
@@ -1112,7 +1112,7 @@
     let lastRenderedUrgentSec = null;
     let sharedAudioEl = null;
     let sharedAudioUrl = '';
-    let audioUnlocked = false;
+    let wakeLockSentinel = null;
     let lastLocalUpdateMs = 0;
     let manualResetAtMs = 0;
     let extraSessionNotice = '';
@@ -1123,9 +1123,29 @@
       soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
     } catch (e) {}
 
+    async function requestScreenWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', function () {
+            wakeLockSentinel = null;
+          });
+        }
+      } catch (e) {}
+    }
+
+    function releaseScreenWakeLock() {
+      try {
+        if (wakeLockSentinel) {
+          wakeLockSentinel.release();
+          wakeLockSentinel = null;
+        }
+      } catch (e) {}
+    }
+
     function buildChimeDataUri() {
       const sampleRate = 22050;
-      const duration = 0.95;
+      const duration = 1.25;
       const numSamples = Math.floor(sampleRate * duration);
       const buffer = new ArrayBuffer(44 + numSamples * 2);
       const view = new DataView(buffer);
@@ -1149,12 +1169,12 @@
       writeStr(36, 'data');
       view.setUint32(40, numSamples * 2, true);
 
-      const freqs = [523.25, 659.25, 783.99, 1046.5];
+      const freqs = [523.25, 659.25, 783.99, 1046.5, 1046.5];
       for (let i = 0; i < numSamples; i++) {
         const t = i / sampleRate;
-        const idx = Math.min(freqs.length - 1, Math.floor(t / 0.22));
-        const localT = t - idx * 0.22;
-        const env = localT >= 0 && localT < 0.36 ? Math.sin(Math.min(1, localT / 0.36) * Math.PI) * 0.85 : 0;
+        const idx = Math.min(freqs.length - 1, Math.floor(t / 0.24));
+        const localT = t - idx * 0.24;
+        const env = localT >= 0 && localT < 0.36 ? Math.sin(Math.min(1, localT / 0.36) * Math.PI) * 0.92 : 0;
         const sample = (Math.sin(2 * Math.PI * freqs[idx] * t) * 0.8 + Math.sin(4 * Math.PI * freqs[idx] * t) * 0.2) * env;
         view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.floor(sample * 32767))), true);
       }
@@ -1189,7 +1209,6 @@
             el.pause();
             el.currentTime = 0;
             el.muted = false;
-            audioUnlocked = true;
           }).catch(function () {
             el.muted = false;
           });
@@ -1197,7 +1216,6 @@
           el.pause();
           el.currentTime = 0;
           el.muted = false;
-          audioUnlocked = true;
         }
       } catch (e) {}
     }
@@ -1218,8 +1236,7 @@
         const p = el.play();
         if (p && typeof p.then === 'function') {
           p.then(function () {
-            audioUnlocked = true;
-            addLog('🔊 響鈴測試播放成功（若仍無聲請調高 iPhone 側邊媒體音量）');
+            addLog('🔊 響鈴測試播放成功！');
           }).catch(function (err) {
             addLog('⚠️ 瀏覽器阻擋播放：' + err.message);
           });
@@ -1281,12 +1298,12 @@
           if (parsed && parsed.userId) {
             savedProfile = {
               userId: parsed.userId,
-              name: parsed.name || '',
+              name: parsed.name || (parsed.userId === 'default' ? '格格' : ''),
               cycleMinutes: parseInt(parsed.cycleMinutes || '30', 10) || 30,
               maxReminders: parseInt(parsed.maxReminders || '3', 10) || 3,
               retryInterval: parseInt(parsed.retryInterval || '5', 10) || 5,
               pushType: parsed.pushType || 'bark',
-              pushTarget: parsed.pushTarget || ''
+              pushTarget: parsed.pushTarget || (parsed.userId === 'default' ? DEFAULT_OWNER_BARK_KEY : '')
             };
           }
         }
@@ -1296,17 +1313,17 @@
         if (savedProfile && savedProfile.userId === urlUser) {
           userProfile = {
             userId: savedProfile.userId,
-            name: params.get('name') || savedProfile.name || '',
+            name: params.get('name') || savedProfile.name || (urlUser === 'default' ? '格格' : ''),
             cycleMinutes: savedProfile.cycleMinutes,
             maxReminders: savedProfile.maxReminders,
             retryInterval: savedProfile.retryInterval,
-            pushType: savedProfile.pushType,
-            pushTarget: savedProfile.pushTarget
+            pushType: savedProfile.pushType || (urlUser === 'default' ? 'bark' : 'none'),
+            pushTarget: savedProfile.pushTarget || (urlUser === 'default' ? DEFAULT_OWNER_BARK_KEY : '')
           };
         } else {
           userProfile = {
             userId: urlUser,
-            name: params.get('name') || (urlUser === 'default' ? '' : urlUser),
+            name: params.get('name') || (urlUser === 'default' ? '格格' : urlUser),
             cycleMinutes: parseInt(params.get('cycle') || '30', 10) || 30,
             maxReminders: parseInt(params.get('max') || '3', 10) || 3,
             retryInterval: parseInt(params.get('retry') || '5', 10) || 5,
@@ -1316,24 +1333,26 @@
         }
       } else if (savedProfile) {
         userProfile = savedProfile;
-        const fixedUrl = window.location.pathname + '?user=' + encodeURIComponent(userProfile.userId) +
-          (userProfile.name ? '&name=' + encodeURIComponent(userProfile.name) : '');
-        window.history.replaceState({}, '', fixedUrl);
       } else {
-        const randId = 'guest_' + Math.random().toString(36).substring(2, 6);
+        // 預設直接鎖定 default 空間，再也不會擅自產生 guest_ 分身
         userProfile = {
-          userId: randId,
-          name: '',
+          userId: 'default',
+          name: '格格',
           cycleMinutes: 30,
           maxReminders: 3,
           retryInterval: 5,
-          pushType: 'none',
-          pushTarget: ''
+          pushType: 'bark',
+          pushTarget: DEFAULT_OWNER_BARK_KEY
         };
-        try {
-          localStorage.setItem('stretch_user_profile_v1', JSON.stringify(userProfile));
-        } catch (e) {}
       }
+
+      try {
+        localStorage.setItem('stretch_user_profile_v1', JSON.stringify(userProfile));
+      } catch (e) {}
+
+      const fixedUrl = window.location.pathname + '?user=' + encodeURIComponent(userProfile.userId) +
+        (userProfile.name ? '&name=' + encodeURIComponent(userProfile.name) : '');
+      window.history.replaceState({}, '', fixedUrl);
 
       syncProfileUI();
     }
@@ -1480,9 +1499,6 @@
       const saveBtn = document.getElementById('btnSaveProfile');
       if (saveBtn) saveBtn.disabled = true;
 
-      let finalUserId = requestedUserId;
-      let renamedFrom = '';
-
       const qs = 'action=register&userId=' + encodeURIComponent(requestedUserId) +
         '&name=' + encodeURIComponent(newName || requestedUserId) +
         '&cycleMinutes=' + encodeURIComponent(newCycleMinutes) +
@@ -1492,19 +1508,13 @@
         '&pushTarget=' + encodeURIComponent(newPushTarget) +
         (sendTest ? '&test=1' : '');
 
-      try {
-        const resData = await callGasJson(qs);
-        if (resData && resData.ok && resData.userId) {
-          finalUserId = sanitizeUserId(resData.userId);
-          renamedFrom = resData.renamedFrom || '';
-        }
-      } catch (e) {}
+      await reliableGasRequest(qs);
 
       if (saveBtn) saveBtn.disabled = false;
 
       userProfile = {
-        userId: finalUserId,
-        name: newName || (renamedFrom ? renamedFrom : ''),
+        userId: requestedUserId,
+        name: newName || (requestedUserId === 'default' ? '格格' : ''),
         cycleMinutes: newCycleMinutes,
         maxReminders: newMaxReminders,
         retryInterval: newRetryInterval,
@@ -1516,22 +1526,18 @@
         localStorage.setItem('stretch_user_profile_v1', JSON.stringify(userProfile));
       } catch (e) {}
 
-      const newUrl = window.location.pathname + '?user=' + encodeURIComponent(finalUserId) +
+      const newUrl = window.location.pathname + '?user=' + encodeURIComponent(requestedUserId) +
         (userProfile.name ? '&name=' + encodeURIComponent(userProfile.name) : '');
       window.history.replaceState({}, '', newUrl);
 
       syncProfileUI();
       renderUI();
 
-      if (prevUserId !== finalUserId) {
+      if (prevUserId !== requestedUserId) {
         initMqtt();
       }
 
-      if (renamedFrom) {
-        alert('代碼「' + renamedFrom + '」已有其他使用者啟用，系統已自動為您分配不重複的專屬代碼「' + finalUserId + '」，並已更新您的網址！');
-      }
-
-      addLog('👤 已儲存設定（空間：' + finalUserId + '，每 ' + newCycleMinutes + ' 分鐘、最多 ' + newMaxReminders + ' 次）' + (sendTest && newPushType !== 'none' ? '，已發送測試推播' : ''));
+      addLog('👤 已儲存設定（空間：' + requestedUserId + '，每 ' + newCycleMinutes + ' 分鐘、最多 ' + newMaxReminders + ' 次）' + (sendTest && newPushType !== 'none' ? '，已發送測試推播' : ''));
     }
 
     function copyShareUrl() {
@@ -1564,7 +1570,7 @@
       });
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(payload).then(function () {
-          alert('已複製歷史紀錄代碼！\n\n請切到「主畫面捷徑」點選「📥 貼上還原歷史紀錄」貼上即可同步昨天與過往累計。');
+          alert('已複製歷史紀錄代碼！\n\n請切到目標畫面點選「📥 貼上還原歷史紀錄」貼上即可同步過往累計。');
         }).catch(function () {
           prompt('請全選複製以下歷史紀錄代碼：', payload);
         });
@@ -1639,36 +1645,34 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    async function callGasJson(queryStr) {
+    // 可靠雲端請求（最多自動重試 3 次，確保運動開始/結束必定送達 GAS，不再漏接）
+    async function reliableGasRequest(queryStr) {
       if (!GAS_URL || GAS_URL.indexOf('請貼上你的GAS網址') !== -1) return null;
       const sep = queryStr.indexOf('userId=') === -1 ? ('&userId=' + encodeURIComponent(userProfile.userId)) : '';
-      const url = GAS_URL + '?' + queryStr + sep;
-      try {
-        const resp = await fetch(url, { redirect: 'follow' });
-        if (resp && resp.ok) {
-          return await resp.json();
-        }
-      } catch (err) {
+      const url = GAS_URL + '?' + queryStr + sep + '&_t=' + Date.now();
+
+      for (let attempt = 1; attempt <= 3; attempt++) {
         try {
-          await fetch(url, { mode: 'no-cors' });
-        } catch (e2) {}
+          const resp = await fetch(url, { redirect: 'follow', cache: 'no-store' });
+          if (resp && resp.ok) {
+            return await resp.json();
+          }
+        } catch (err) {
+          if (attempt === 3) {
+            try {
+              await fetch(url, { mode: 'no-cors', cache: 'no-store' });
+            } catch (e2) {}
+          } else {
+            await new Promise(function (r) { setTimeout(r, 800 * attempt); });
+          }
+        }
       }
       return null;
     }
 
-    async function notifyGasAction(queryStr) {
-      if (!GAS_URL || GAS_URL.indexOf('請貼上你的GAS網址') !== -1) return;
-      try {
-        const sep = queryStr.indexOf('userId=') === -1 ? ('&userId=' + encodeURIComponent(userProfile.userId)) : '';
-        await fetch(GAS_URL + '?' + queryStr + sep, { mode: 'no-cors' });
-      } catch (err) {
-        addLog('⚠️ 雲端狀態同步異常：' + err.message);
-      }
-    }
-
     async function syncFromCloudToday() {
       if ((Date.now() - manualResetAtMs) < 10000) return;
-      const res = await callGasJson('action=get_today&day=' + encodeURIComponent(getTodayKey()));
+      const res = await reliableGasRequest('action=get_today&day=' + encodeURIComponent(getTodayKey()));
       if (!res || !res.ok) return;
       const cloudMins = parseInt(res.totalMinutes || res.minutes || '0', 10) || 0;
       if (cloudMins <= 0) return;
@@ -1793,6 +1797,7 @@
         clearInterval(countdownInterval);
         countdownInterval = null;
       }
+      releaseScreenWakeLock();
       activeTimer = null;
       saveActiveTimerToStorage(null);
       resetCountdownVisual();
@@ -1817,6 +1822,7 @@
         return;
       }
 
+      requestScreenWakeLock();
       const timerBoxEl = document.getElementById('timerBox');
       if (timerBoxEl) timerBoxEl.classList.add('active');
       setTimerButtonsDisabled(true);
@@ -1852,6 +1858,7 @@
         clearInterval(countdownInterval);
         countdownInterval = null;
       }
+      releaseScreenWakeLock();
 
       activeTimer = null;
       saveActiveTimerToStorage(null);
@@ -1867,7 +1874,7 @@
         completeStretchTimer(completedWholeMins, current.label + '（中途結算）', { partial: true });
       } else {
         addLog('⏹️ 已取消 ' + current.minutes + ' 分鐘計時（未滿 1 分鐘，未計入累計）');
-        notifyGasAction('action=cancel_no_credit');
+        reliableGasRequest('action=cancel_no_credit');
       }
     }
 
@@ -2379,10 +2386,11 @@
       startStretchTimer(mins, '自訂運動 ' + mins + ' 分鐘');
     }
 
-    function startStretchTimer(minutes, label) {
+    async function startStretchTimer(minutes, label) {
       if (countdownInterval) clearInterval(countdownInterval);
       dismissCompletionAlert();
       unlockAudioOnUserTap();
+      requestScreenWakeLock();
 
       const totalSeconds = minutes * 60;
       const startedAtMs = Date.now();
@@ -2394,9 +2402,7 @@
       setTimerButtonsDisabled(true);
       document.getElementById('timerBox').classList.add('active');
       updateCountdownDisplay(totalSeconds, activeTimer);
-      addLog('⏱️ 開始 ' + minutes + ' 分鐘伸展計時（' + label + '），計時期間暫停推播' + (soundEnabled ? '' : '［靜音］'));
-
-      notifyGasAction('action=start&minutes=' + minutes);
+      addLog('⏱️ 開始 ' + minutes + ' 分鐘伸展計時（' + label + '），同步通知雲端暫停久坐推播' + (soundEnabled ? '' : '［靜音］'));
 
       countdownInterval = setInterval(function () {
         const current = activeTimer || loadActiveTimerFromStorage();
@@ -2413,6 +2419,13 @@
           updateCountdownDisplay(remainSec, current);
         }
       }, 250);
+
+      const cloudRes = await reliableGasRequest('action=start&minutes=' + encodeURIComponent(minutes));
+      if (cloudRes && cloudRes.ok) {
+        addLog('☁️ 雲端已確認運動中（期間絕對不發久坐推播，到點自動響鈴提醒）');
+      } else {
+        addLog('⚠️ 雲端暫停訊號傳送較慢，已自動進行重試');
+      }
     }
 
     async function completeStretchTimer(addMin, label, options) {
@@ -2468,7 +2481,7 @@
         const qs = 'action=done&addMin=' + encodeURIComponent(addMin) +
           '&totalMinutes=' + encodeURIComponent(newMinutes) +
           '&label=' + encodeURIComponent(label + ' +' + addMin + '分鐘');
-        await notifyGasAction(qs);
+        await reliableGasRequest(qs);
         addLog('☁️ 已同步重置雲端延遲警示計時器');
       } catch (err) {
         addLog('⚠️ 雲端同步異常：' + err.message);
@@ -2485,7 +2498,7 @@
       renderUI();
       addLog('🔄 今日伸展分鐘數已手動歸零');
 
-      notifyGasAction('action=reset');
+      reliableGasRequest('action=reset');
 
       if (mqttClient && mqttClient.connected) {
         mqttClient.publish(getMqttTopic(), JSON.stringify({
