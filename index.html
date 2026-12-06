@@ -212,10 +212,6 @@
     .optional-panel .settings-grid {
       margin-bottom: 0;
     }
-    .optional-panel .field-group input,
-    .optional-panel .field-group select {
-      background: #ffffff;
-    }
     .field-group label {
       display: block;
       font-size: 0.84rem;
@@ -1334,7 +1330,6 @@
       } else if (savedProfile) {
         userProfile = savedProfile;
       } else {
-        // 預設直接鎖定 default 空間，再也不會擅自產生 guest_ 分身
         userProfile = {
           userId: 'default',
           name: '格格',
@@ -1499,6 +1494,7 @@
       const saveBtn = document.getElementById('btnSaveProfile');
       if (saveBtn) saveBtn.disabled = true;
 
+      const st = loadState();
       const qs = 'action=register&userId=' + encodeURIComponent(requestedUserId) +
         '&name=' + encodeURIComponent(newName || requestedUserId) +
         '&cycleMinutes=' + encodeURIComponent(newCycleMinutes) +
@@ -1506,6 +1502,8 @@
         '&retryInterval=' + encodeURIComponent(newRetryInterval) +
         '&pushType=' + encodeURIComponent(newPushType) +
         '&pushTarget=' + encodeURIComponent(newPushTarget) +
+        '&totalMinutes=' + encodeURIComponent(st.minutes) +
+        '&sessions=' + encodeURIComponent(st.sessions) +
         (sendTest ? '&test=1' : '');
 
       await reliableGasRequest(qs);
@@ -1645,11 +1643,19 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    // 可靠雲端請求（最多自動重試 3 次，確保運動開始/結束必定送達 GAS，不再漏接）
+    function buildFactsQuerySuffix() {
+      const st = loadState();
+      const actMs = lastLocalUpdateMs > 0 ? lastLocalUpdateMs : Date.now();
+      return '&totalMinutes=' + encodeURIComponent(st.minutes) +
+        '&sessions=' + encodeURIComponent(st.sessions) +
+        '&lastActivityAtMs=' + encodeURIComponent(actMs);
+    }
+
     async function reliableGasRequest(queryStr) {
       if (!GAS_URL || GAS_URL.indexOf('請貼上你的GAS網址') !== -1) return null;
       const sep = queryStr.indexOf('userId=') === -1 ? ('&userId=' + encodeURIComponent(userProfile.userId)) : '';
-      const url = GAS_URL + '?' + queryStr + sep + '&_t=' + Date.now();
+      const facts = queryStr.indexOf('totalMinutes=') === -1 ? buildFactsQuerySuffix() : '';
+      const url = GAS_URL + '?' + queryStr + sep + facts + '&_t=' + Date.now();
 
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {
@@ -2480,6 +2486,8 @@
 
         const qs = 'action=done&addMin=' + encodeURIComponent(addMin) +
           '&totalMinutes=' + encodeURIComponent(newMinutes) +
+          '&sessions=' + encodeURIComponent(newSessions) +
+          '&lastActivityAtMs=' + encodeURIComponent(lastLocalUpdateMs) +
           '&label=' + encodeURIComponent(label + ' +' + addMin + '分鐘');
         await reliableGasRequest(qs);
         addLog('☁️ 已同步重置雲端延遲警示計時器');
@@ -2498,7 +2506,7 @@
       renderUI();
       addLog('🔄 今日伸展分鐘數已手動歸零');
 
-      reliableGasRequest('action=reset');
+      reliableGasRequest('action=reset&totalMinutes=0&sessions=0&lastActivityAtMs=' + encodeURIComponent(lastLocalUpdateMs));
 
       if (mqttClient && mqttClient.connected) {
         mqttClient.publish(getMqttTopic(), JSON.stringify({
