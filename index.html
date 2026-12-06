@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>久坐起身運動伸展追蹤看板</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
@@ -71,7 +74,7 @@
         justify-content: center;
       }
     }
-    .bell-btn, .settings-btn {
+    .bell-btn, .settings-btn, .refresh-btn {
       border: 1px solid #cbd5e1;
       background: #f8fafc;
       color: #0f172a;
@@ -80,6 +83,14 @@
       font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
+    }
+    .refresh-btn {
+      background: #e0f2fe;
+      border-color: #38bdf8;
+      color: #0369a1;
+    }
+    .refresh-btn:active {
+      transform: scale(0.97);
     }
     .settings-btn.active {
       background: #e0e7ff;
@@ -837,6 +848,9 @@
         <p id="headerSubText" class="header-sub">專屬空間：default ｜ 每日目標：60 分鐘伸展</p>
       </div>
       <div class="header-actions">
+        <button id="refreshAppBtn" type="button" class="refresh-btn" onclick="forceReloadApp()">
+          🔄 更新畫面
+        </button>
         <button id="settingsToggleBtn" type="button" class="settings-btn" onclick="toggleSettingsDrawer()">
           ⚙️ 個人設定
         </button>
@@ -1099,6 +1113,24 @@
     try {
       soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
     } catch (e) {}
+
+    function forceReloadApp() {
+      const btn = document.getElementById('refreshAppBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ 載入新版中...';
+      }
+      if (activeTimer) {
+        saveActiveTimerToStorage(activeTimer);
+      }
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('_v', String(Date.now()));
+        window.location.replace(url.toString());
+      } catch (e) {
+        window.location.reload();
+      }
+    }
 
     function sanitizeUserId(raw) {
       const cleaned = String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
