@@ -74,7 +74,7 @@
         justify-content: center;
       }
     }
-    .bell-btn, .settings-btn, .refresh-btn {
+    .bell-btn, .settings-btn, .refresh-btn, .test-sound-btn {
       border: 1px solid #cbd5e1;
       background: #f8fafc;
       color: #0f172a;
@@ -89,7 +89,12 @@
       border-color: #38bdf8;
       color: #0369a1;
     }
-    .refresh-btn:active {
+    .test-sound-btn {
+      background: #fef9c3;
+      border-color: #facc15;
+      color: #854d0e;
+    }
+    .refresh-btn:active, .test-sound-btn:active {
       transform: scale(0.97);
     }
     .settings-btn.active {
@@ -857,6 +862,9 @@
         <button id="bellToggleBtn" type="button" class="bell-btn" onclick="toggleSoundEnabled()">
           🔔 響鈴：開
         </button>
+        <button type="button" class="test-sound-btn" onclick="testChimeNow()">
+          🔊 試聽響鈴
+        </button>
         <div id="mqttStatus" class="status-pill">連線中...</div>
       </div>
     </div>
@@ -1097,13 +1105,14 @@
 
     let mqttClient = null;
     let countdownInterval = null;
-    let keepAliveInterval = null;
     let titleBlinkInterval = null;
     let doneAlertTimeout = null;
     let extraBumpTimeout = null;
     let activeTimer = null;
     let lastRenderedUrgentSec = null;
-    let audioCtx = null;
+    let sharedAudioEl = null;
+    let sharedAudioUrl = '';
+    let audioUnlocked = false;
     let lastLocalUpdateMs = 0;
     let manualResetAtMs = 0;
     let extraSessionNotice = '';
@@ -1113,6 +1122,129 @@
     try {
       soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
     } catch (e) {}
+
+    function buildChimeDataUri() {
+      const sampleRate = 22050;
+      const duration = 0.95;
+      const numSamples = Math.floor(sampleRate * duration);
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+
+      function writeStr(offset, str) {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      }
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+
+      const freqs = [523.25, 659.25, 783.99, 1046.5];
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        const idx = Math.min(freqs.length - 1, Math.floor(t / 0.22));
+        const localT = t - idx * 0.22;
+        const env = localT >= 0 && localT < 0.36 ? Math.sin(Math.min(1, localT / 0.36) * Math.PI) * 0.85 : 0;
+        const sample = (Math.sin(2 * Math.PI * freqs[idx] * t) * 0.8 + Math.sin(4 * Math.PI * freqs[idx] * t) * 0.2) * env;
+        view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.floor(sample * 32767))), true);
+      }
+
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return 'data:audio/wav;base64,' + btoa(binary);
+    }
+
+    function getSharedAudio() {
+      if (!sharedAudioEl) {
+        sharedAudioUrl = buildChimeDataUri();
+        sharedAudioEl = new Audio(sharedAudioUrl);
+        sharedAudioEl.preload = 'auto';
+        sharedAudioEl.setAttribute('playsinline', '');
+      }
+      return sharedAudioEl;
+    }
+
+    function unlockAudioOnUserTap() {
+      if (!soundEnabled) return;
+      try {
+        const el = getSharedAudio();
+        el.muted = true;
+        el.currentTime = 0;
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            el.pause();
+            el.currentTime = 0;
+            el.muted = false;
+            audioUnlocked = true;
+          }).catch(function () {
+            el.muted = false;
+          });
+        } else {
+          el.pause();
+          el.currentTime = 0;
+          el.muted = false;
+          audioUnlocked = true;
+        }
+      } catch (e) {}
+    }
+
+    function testChimeNow() {
+      if (!soundEnabled) {
+        soundEnabled = true;
+        try {
+          localStorage.setItem('stretch_sound_enabled', 'true');
+        } catch (e) {}
+        updateBellButtonUI();
+      }
+      try {
+        const el = getSharedAudio();
+        el.muted = false;
+        el.volume = 1.0;
+        el.currentTime = 0;
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            audioUnlocked = true;
+            addLog('🔊 響鈴測試播放成功（若仍無聲請調高 iPhone 側邊媒體音量）');
+          }).catch(function (err) {
+            addLog('⚠️ 瀏覽器阻擋播放：' + err.message);
+          });
+        }
+      } catch (e) {
+        addLog('⚠️ 響鈴測試異常：' + e.message);
+      }
+    }
+
+    function playCompletionChime() {
+      if (!soundEnabled) {
+        addLog('🔕 靜音模式已開啟，改以閃爍畫面提醒');
+        return;
+      }
+      try {
+        const el = getSharedAudio();
+        el.muted = false;
+        el.volume = 1.0;
+        el.currentTime = 0;
+        const p = el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {});
+        }
+      } catch (e) {}
+    }
 
     function forceReloadApp() {
       const btn = document.getElementById('refreshAppBtn');
@@ -1597,7 +1729,6 @@
           clockEl.classList.remove('final-five');
           void clockEl.offsetWidth;
           clockEl.classList.add('final-five');
-          if (soundEnabled) ensureAudioReady();
         }
         document.title = '🔥 ' + remainSec + '！' + timerObj.label;
       } else {
@@ -1668,7 +1799,6 @@
       const timerBoxEl = document.getElementById('timerBox');
       if (timerBoxEl) timerBoxEl.classList.remove('active');
       setTimerButtonsDisabled(false);
-      stopAudioKeepAlive();
       playCompletionChime();
       triggerVisualCompletionAlert(finishedObj.minutes, finishedObj.label);
       completeStretchTimer(finishedObj.minutes, finishedObj.label, { partial: false });
@@ -1722,7 +1852,6 @@
         clearInterval(countdownInterval);
         countdownInterval = null;
       }
-      stopAudioKeepAlive();
 
       activeTimer = null;
       saveActiveTimerToStorage(null);
@@ -1756,9 +1885,6 @@
       if (titleBlinkInterval) {
         setTimeout(stopTitleBlink, 1800);
       }
-      if (soundEnabled) {
-        ensureAudioReady();
-      }
     });
 
     window.addEventListener('pagehide', function () {
@@ -1771,9 +1897,6 @@
       restoreOrSyncTimer();
       renderUI();
       syncFromCloudToday();
-      if (soundEnabled) {
-        ensureAudioReady();
-      }
     });
 
     function updateBellButtonUI() {
@@ -1788,67 +1911,6 @@
       }
     }
 
-    function ensureAudioReady() {
-      if (!soundEnabled) return null;
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return null;
-        if (!audioCtx || audioCtx.state === 'closed') {
-          audioCtx = new AudioCtx();
-        }
-        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
-          audioCtx.resume();
-        }
-        const buffer = audioCtx.createBuffer(1, 1, 22050);
-        const source = audioCtx.createBufferSource();
-        source.buffer = buffer;
-        source.connect(audioCtx.destination);
-        source.start(0);
-        return audioCtx;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function pulseKeepAlive() {
-      if (!soundEnabled) return;
-      try {
-        const ctx = ensureAudioReady();
-        if (!ctx || ctx.state !== 'running') return;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const now = ctx.currentTime;
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(120, now);
-        gain.gain.setValueAtTime(0.0002, now);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.05);
-      } catch (e) {}
-    }
-
-    function startAudioKeepAlive() {
-      stopAudioKeepAlive();
-      if (!soundEnabled) return;
-      ensureAudioReady();
-      pulseKeepAlive();
-      keepAliveInterval = setInterval(function () {
-        if (!soundEnabled) {
-          stopAudioKeepAlive();
-          return;
-        }
-        pulseKeepAlive();
-      }, 4000);
-    }
-
-    function stopAudioKeepAlive() {
-      if (keepAliveInterval) {
-        clearInterval(keepAliveInterval);
-        keepAliveInterval = null;
-      }
-    }
-
     function toggleSoundEnabled() {
       soundEnabled = !soundEnabled;
       try {
@@ -1856,93 +1918,11 @@
       } catch (e) {}
       updateBellButtonUI();
       if (soundEnabled) {
-        if (activeTimer) {
-          startAudioKeepAlive();
-        } else {
-          ensureAudioReady();
-        }
+        unlockAudioOnUserTap();
         addLog('🔔 已開啟計時結束響鈴（無閃爍畫面）');
       } else {
-        stopAudioKeepAlive();
         addLog('🔕 已切換為靜音模式（時間到以閃爍畫面提醒）');
       }
-    }
-
-    function playFallbackWavChime() {
-      try {
-        const sampleRate = 22050;
-        const duration = 0.85;
-        const numSamples = Math.floor(sampleRate * duration);
-        const buffer = new ArrayBuffer(44 + numSamples * 2);
-        const view = new DataView(buffer);
-
-        function writeStr(offset, str) {
-          for (let i = 0; i < str.length; i++) {
-            view.setUint8(offset + i, str.charCodeAt(i));
-          }
-        }
-        writeStr(0, 'RIFF');
-        view.setUint32(4, 36 + numSamples * 2, true);
-        writeStr(8, 'WAVE');
-        writeStr(12, 'fmt ');
-        view.setUint32(16, 16, true);
-        view.setUint16(20, 1, true);
-        view.setUint16(22, 1, true);
-        view.setUint32(24, sampleRate, true);
-        view.setUint32(28, sampleRate * 2, true);
-        view.setUint16(32, 2, true);
-        view.setUint16(34, 16, true);
-        writeStr(36, 'data');
-        view.setUint32(40, numSamples * 2, true);
-
-        const freqs = [523.25, 659.25, 783.99, 1046.5];
-        for (let i = 0; i < numSamples; i++) {
-          const t = i / sampleRate;
-          const idx = Math.min(freqs.length - 1, Math.floor(t / 0.2));
-          const localT = t - idx * 0.2;
-          const env = localT >= 0 && localT < 0.34 ? Math.sin(Math.min(1, localT / 0.34) * Math.PI) * 0.55 : 0;
-          const sample = Math.sin(2 * Math.PI * freqs[idx] * t) * env;
-          view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.floor(sample * 32767))), true);
-        }
-
-        const blob = new Blob([buffer], { type: 'audio/wav' });
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audio.volume = 1.0;
-        audio.play().catch(function () {});
-        setTimeout(function () {
-          try { URL.revokeObjectURL(url); } catch (e) {}
-        }, 2500);
-      } catch (e) {}
-    }
-
-    function playCompletionChime() {
-      if (!soundEnabled) {
-        addLog('🔕 靜音模式已開啟，改以閃爍畫面提醒');
-        return;
-      }
-      playFallbackWavChime();
-      try {
-        const ctx = ensureAudioReady();
-        if (!ctx) return;
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        const baseTime = ctx.currentTime + 0.03;
-        notes.forEach(function (freq, idx) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          const startTime = baseTime + idx * 0.2;
-          const duration = 0.34;
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, startTime);
-          gain.gain.setValueAtTime(0.001, startTime);
-          gain.gain.exponentialRampToValueAtTime(0.5, startTime + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(startTime);
-          osc.stop(startTime + duration + 0.03);
-        });
-      } catch (e) {}
     }
 
     function launchConfetti() {
@@ -2402,12 +2382,7 @@
     function startStretchTimer(minutes, label) {
       if (countdownInterval) clearInterval(countdownInterval);
       dismissCompletionAlert();
-
-      if (soundEnabled) {
-        startAudioKeepAlive();
-      } else {
-        stopAudioKeepAlive();
-      }
+      unlockAudioOnUserTap();
 
       const totalSeconds = minutes * 60;
       const startedAtMs = Date.now();
