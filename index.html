@@ -942,7 +942,7 @@
       <div id="timerCard" class="card">
         <h2 class="card-title">🏃 起身伸展計時打卡</h2>
         <div class="tip-box">
-          ⏰ <strong>按下即開始倒數：</strong>開著畫面直接響鈴；就算離開畫面或鎖定螢幕，雲端也會在時間到時發送 Bark 響鈴通知！
+          ⏰ <strong>按下即開始倒數：</strong>開著畫面直接響鈴；就算離開畫面或鎖定螢幕，雲端也會在時間到時發送 Bark 通知！
         </div>
 
         <div id="timerBox" class="timer-box">
@@ -1139,9 +1139,10 @@
       } catch (e) {}
     }
 
+    // 輕微清脆雙音提示音（C6 -> G6，短促柔和）
     function buildChimeDataUri() {
       const sampleRate = 22050;
-      const duration = 1.25;
+      const duration = 0.45;
       const numSamples = Math.floor(sampleRate * duration);
       const buffer = new ArrayBuffer(44 + numSamples * 2);
       const view = new DataView(buffer);
@@ -1165,13 +1166,23 @@
       writeStr(36, 'data');
       view.setUint32(40, numSamples * 2, true);
 
-      const freqs = [523.25, 659.25, 783.99, 1046.5, 1046.5];
+      const notes = [
+        { start: 0.00, end: 0.14, freq: 1046.5, peak: 0.24 },
+        { start: 0.16, end: 0.36, freq: 1567.98, peak: 0.22 }
+      ];
+
       for (let i = 0; i < numSamples; i++) {
         const t = i / sampleRate;
-        const idx = Math.min(freqs.length - 1, Math.floor(t / 0.24));
-        const localT = t - idx * 0.24;
-        const env = localT >= 0 && localT < 0.36 ? Math.sin(Math.min(1, localT / 0.36) * Math.PI) * 0.92 : 0;
-        const sample = (Math.sin(2 * Math.PI * freqs[idx] * t) * 0.8 + Math.sin(4 * Math.PI * freqs[idx] * t) * 0.2) * env;
+        let sample = 0;
+        for (let n = 0; n < notes.length; n++) {
+          const nt = notes[n];
+          if (t >= nt.start && t <= nt.end) {
+            const len = nt.end - nt.start;
+            const pos = (t - nt.start) / len;
+            const env = Math.sin(pos * Math.PI) * Math.exp(-pos * 2.2) * nt.peak;
+            sample += Math.sin(2 * Math.PI * nt.freq * t) * env;
+          }
+        }
         view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.floor(sample * 32767))), true);
       }
 
@@ -2428,7 +2439,7 @@
 
       const cloudRes = await reliableGasRequest('action=start&minutes=' + encodeURIComponent(minutes));
       if (cloudRes && cloudRes.ok) {
-        addLog('☁️ 雲端已確認運動中（期間絕對不發久坐推播，到點自動響鈴提醒）');
+        addLog('☁️ 雲端已確認運動中（期間不發久坐推播，到點發送通知）');
       } else {
         addLog('⚠️ 雲端暫停訊號傳送較慢，已自動進行重試');
       }
