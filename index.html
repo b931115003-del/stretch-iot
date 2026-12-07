@@ -1020,7 +1020,7 @@
               <div id="statTotalVal" class="stat-mini-val">0 分</div>
             </div>
             <div class="stat-mini">
-              <div class="stat-mini-label">整體趨勢</div>
+              <div id="statTrendVal" class="stat-mini-label">整體趨勢</div>
               <div id="statTrendVal" class="stat-mini-val flat">待累積</div>
             </div>
           </div>
@@ -1165,7 +1165,32 @@
       });
     }
 
-    function testChimeNow() {
+    async function triggerChimeWithRetry() {
+      let ctx = ensureAudioContext();
+      if (!ctx) return false;
+      try {
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+        playToneSequence(ctx);
+        return true;
+      } catch (e) {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return false;
+          audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
+          playToneSequence(audioCtx);
+          return true;
+        } catch (e2) {
+          return false;
+        }
+      }
+    }
+
+    async function testChimeNow() {
       if (!soundEnabled) {
         soundEnabled = true;
         try {
@@ -1173,38 +1198,20 @@
         } catch (e) {}
         updateBellButtonUI();
       }
-      const ctx = ensureAudioContext();
-      if (!ctx) {
-        addLog('⚠️ 此瀏覽器不支援音效播放');
-        return;
-      }
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(function () {
-          playToneSequence(ctx);
-          addLog('🔊 響鈴測試播放成功！');
-        }).catch(function () {
-          addLog('⚠️ 請先點擊畫面後再試聽響鈴');
-        });
-      } else {
-        playToneSequence(ctx);
+      const ok = await triggerChimeWithRetry();
+      if (ok) {
         addLog('🔊 響鈴測試播放成功！');
+      } else {
+        addLog('⚠️ 此瀏覽器目前阻擋音效，請點一下畫面後再試');
       }
     }
 
-    function playCompletionChime() {
+    async function playCompletionChime() {
       if (!soundEnabled) {
         addLog('🔕 響鈴已設為靜音，改以畫面提醒');
         return;
       }
-      const ctx = ensureAudioContext();
-      if (!ctx) return;
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(function () {
-          playToneSequence(ctx);
-        }).catch(function () {});
-      } else {
-        playToneSequence(ctx);
-      }
+      await triggerChimeWithRetry();
     }
 
     function forceReloadApp() {
@@ -1775,28 +1782,38 @@
         return;
       }
 
+      if (soundEnabled) {
+        const ctx = ensureAudioContext();
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(function () {});
+        }
+      }
+
       const timerBoxEl = document.getElementById('timerBox');
       if (timerBoxEl) timerBoxEl.classList.add('active');
       setTimerButtonsDisabled(true);
       updateCountdownDisplay(remainSec, activeTimer);
 
-      if (!countdownInterval) {
-        countdownInterval = setInterval(function () {
-          const current = activeTimer || loadActiveTimerFromStorage();
-          if (!current) {
-            clearInterval(countdownInterval);
-            countdownInterval = null;
-            return;
-          }
-          activeTimer = current;
-          const curRemainSec = Math.ceil((current.endAtMs - Date.now()) / 1000);
-          if (curRemainSec <= 0) {
-            finishActiveTimer(current);
-          } else {
-            updateCountdownDisplay(curRemainSec, current);
-          }
-        }, 250);
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
       }
+
+      countdownInterval = setInterval(function () {
+        const current = activeTimer || loadActiveTimerFromStorage();
+        if (!current) {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+          return;
+        }
+        activeTimer = current;
+        const curRemainSec = Math.ceil((current.endAtMs - Date.now()) / 1000);
+        if (curRemainSec <= 0) {
+          finishActiveTimer(current);
+        } else {
+          updateCountdownDisplay(curRemainSec, current);
+        }
+      }, 250);
     }
 
     function cancelTimer() {
