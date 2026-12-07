@@ -942,7 +942,7 @@
       <div id="timerCard" class="card">
         <h2 class="card-title">🏃 起身伸展計時打卡</h2>
         <div class="tip-box">
-          ⏰ <strong>按下即開始倒數：</strong>開著畫面時倒數結束會直接播放響音。
+          ⏰ <strong>按下即開始倒數：</strong>倒數結束會播放響音並自動累計伸展分鐘數。
         </div>
 
         <div id="timerBox" class="timer-box">
@@ -1165,7 +1165,7 @@
       });
     }
 
-    async function testChimeNow() {
+    function testChimeNow() {
       if (!soundEnabled) {
         soundEnabled = true;
         try {
@@ -1178,30 +1178,33 @@
         addLog('⚠️ 此瀏覽器不支援音效播放');
         return;
       }
-      try {
-        if (ctx.state === 'suspended') {
-          await ctx.resume();
-        }
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(function () {
+          playToneSequence(ctx);
+          addLog('🔊 響鈴測試播放成功！');
+        }).catch(function () {
+          addLog('⚠️ 請先點擊畫面後再試聽響鈴');
+        });
+      } else {
         playToneSequence(ctx);
         addLog('🔊 響鈴測試播放成功！');
-      } catch (e) {
-        addLog('⚠️ 請先點擊畫面後再試聽響鈴');
       }
     }
 
-    async function playCompletionChime() {
+    function playCompletionChime() {
       if (!soundEnabled) {
         addLog('🔕 響鈴已設為靜音，改以畫面提醒');
         return;
       }
       const ctx = ensureAudioContext();
       if (!ctx) return;
-      try {
-        if (ctx.state === 'suspended') {
-          await ctx.resume();
-        }
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(function () {
+          playToneSequence(ctx);
+        }).catch(function () {});
+      } else {
         playToneSequence(ctx);
-      } catch (e) {}
+      }
     }
 
     function forceReloadApp() {
@@ -1743,8 +1746,7 @@
       stopTitleBlink();
     }
 
-    function finishActiveTimer(finishedObj, options) {
-      const opts = options || { silentChime: false };
+    function finishActiveTimer(finishedObj) {
       if (countdownInterval) {
         clearInterval(countdownInterval);
         countdownInterval = null;
@@ -1755,16 +1757,12 @@
       const timerBoxEl = document.getElementById('timerBox');
       if (timerBoxEl) timerBoxEl.classList.remove('active');
       setTimerButtonsDisabled(false);
-
-      if (!opts.silentChime) {
-        playCompletionChime();
-      }
+      playCompletionChime();
       triggerVisualCompletionAlert(finishedObj.minutes, finishedObj.label);
       completeStretchTimer(finishedObj.minutes, finishedObj.label, { partial: false });
     }
 
-    function restoreOrSyncTimer(options) {
-      const opts = options || { silentChime: false };
+    function restoreOrSyncTimer() {
       if (!activeTimer) {
         activeTimer = loadActiveTimerFromStorage();
       }
@@ -1773,7 +1771,7 @@
       const remainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
       if (remainSec <= 0) {
         const finished = activeTimer;
-        finishActiveTimer(finished, opts);
+        finishActiveTimer(finished);
         return;
       }
 
@@ -1793,7 +1791,7 @@
           activeTimer = current;
           const curRemainSec = Math.ceil((current.endAtMs - Date.now()) / 1000);
           if (curRemainSec <= 0) {
-            finishActiveTimer(current, { silentChime: false });
+            finishActiveTimer(current);
           } else {
             updateCountdownDisplay(curRemainSec, current);
           }
@@ -1839,7 +1837,7 @@
         return;
       }
 
-      restoreOrSyncTimer({ silentChime: false });
+      restoreOrSyncTimer();
       renderUI();
       syncFromCloudToday();
       if (titleBlinkInterval) {
@@ -1854,7 +1852,7 @@
     });
 
     window.addEventListener('pageshow', function () {
-      restoreOrSyncTimer({ silentChime: false });
+      restoreOrSyncTimer();
       renderUI();
       syncFromCloudToday();
     });
@@ -2340,7 +2338,6 @@
     }
 
     async function startStretchTimer(minutes, label) {
-      restoreOrSyncTimer({ silentChime: true });
       if (countdownInterval) clearInterval(countdownInterval);
       dismissCompletionAlert();
       unlockAudioOnUserTap();
@@ -2367,7 +2364,7 @@
         activeTimer = current;
         const remainSec = Math.ceil((current.endAtMs - Date.now()) / 1000);
         if (remainSec <= 0) {
-          finishActiveTimer(current, { silentChime: false });
+          finishActiveTimer(current);
         } else {
           updateCountdownDisplay(remainSec, current);
         }
@@ -2525,7 +2522,7 @@
     renderUI();
     syncFromCloudToday();
     initMqtt();
-    restoreOrSyncTimer({ silentChime: false });
+    restoreOrSyncTimer();
   </script>
 </body>
 </html>
