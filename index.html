@@ -2419,7 +2419,7 @@
       setTimerButtonsDisabled(true);
       document.getElementById('timerBox').classList.add('active');
       updateCountdownDisplay(totalSeconds, activeTimer);
-      addLog('⏱️ 開始 ' + minutes + ' 分鐘伸展計時（' + label + '），同步通知雲端設定精準到點推播' + (soundEnabled ? '' : '［靜音］'));
+      addLog('⏱️ 開始 ' + minutes + ' 分鐘伸展計時（' + label + '），同步通知雲端記錄到點時間' + (soundEnabled ? '' : '［靜音］'));
 
       countdownInterval = setInterval(function () {
         const current = activeTimer || loadActiveTimerFromStorage();
@@ -2442,7 +2442,7 @@
         '&endAtMs=' + encodeURIComponent(endAtMs)
       );
       if (cloudRes && cloudRes.ok) {
-        addLog('☁️ 雲端已排程到點推播（離開畫面或鎖定螢幕都會準時響鈴）');
+        addLog('☁️ 雲端已記錄到點時間（暫停久坐推播，到點發送通知）');
       } else {
         addLog('⚠️ 雲端連線較慢，已自動進行重試');
       }
