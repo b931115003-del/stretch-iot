@@ -1107,7 +1107,6 @@
     let activeTimer = null;
     let lastRenderedUrgentSec = null;
     let audioCtx = null;
-    let wakeLockSentinel = null;
     let lastLocalUpdateMs = 0;
     let manualResetAtMs = 0;
     let extraSessionNotice = '';
@@ -1118,30 +1117,10 @@
       soundEnabled = localStorage.getItem('stretch_sound_enabled') !== 'false';
     } catch (e) {}
 
-    async function requestScreenWakeLock() {
-      try {
-        if ('wakeLock' in navigator && !wakeLockSentinel) {
-          wakeLockSentinel = await navigator.wakeLock.request('screen');
-          wakeLockSentinel.addEventListener('release', function () {
-            wakeLockSentinel = null;
-          });
-        }
-      } catch (e) {}
-    }
-
-    function releaseScreenWakeLock() {
-      try {
-        if (wakeLockSentinel) {
-          wakeLockSentinel.release();
-          wakeLockSentinel = null;
-        }
-      } catch (e) {}
-    }
-
     function ensureAudioContext() {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return null;
-      if (!audioCtx) {
+      if (!audioCtx || audioCtx.state === 'closed') {
         audioCtx = new Ctx();
       }
       if (audioCtx.state === 'suspended') {
@@ -1186,7 +1165,7 @@
       });
     }
 
-    function testChimeNow() {
+    async function testChimeNow() {
       if (!soundEnabled) {
         soundEnabled = true;
         try {
@@ -1199,33 +1178,30 @@
         addLog('⚠️ 此瀏覽器不支援音效播放');
         return;
       }
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(function () {
-          playToneSequence(ctx);
-          addLog('🔊 響鈴測試播放成功！');
-        }).catch(function () {
-          addLog('⚠️ 請先點擊畫面後再試聽響鈴');
-        });
-      } else {
+      try {
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
         playToneSequence(ctx);
         addLog('🔊 響鈴測試播放成功！');
+      } catch (e) {
+        addLog('⚠️ 請先點擊畫面後再試聽響鈴');
       }
     }
 
-    function playCompletionChime() {
+    async function playCompletionChime() {
       if (!soundEnabled) {
         addLog('🔕 響鈴已設為靜音，改以畫面提醒');
         return;
       }
       const ctx = ensureAudioContext();
       if (!ctx) return;
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(function () {
-          playToneSequence(ctx);
-        }).catch(function () {});
-      } else {
+      try {
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
         playToneSequence(ctx);
-      }
+      } catch (e) {}
     }
 
     function forceReloadApp() {
@@ -1767,24 +1743,28 @@
       stopTitleBlink();
     }
 
-    function finishActiveTimer(finishedObj) {
+    function finishActiveTimer(finishedObj, options) {
+      const opts = options || { silentChime: false };
       if (countdownInterval) {
         clearInterval(countdownInterval);
         countdownInterval = null;
       }
-      releaseScreenWakeLock();
       activeTimer = null;
       saveActiveTimerToStorage(null);
       resetCountdownVisual();
       const timerBoxEl = document.getElementById('timerBox');
       if (timerBoxEl) timerBoxEl.classList.remove('active');
       setTimerButtonsDisabled(false);
-      playCompletionChime();
+
+      if (!opts.silentChime) {
+        playCompletionChime();
+      }
       triggerVisualCompletionAlert(finishedObj.minutes, finishedObj.label);
       completeStretchTimer(finishedObj.minutes, finishedObj.label, { partial: false });
     }
 
-    function restoreOrSyncTimer() {
+    function restoreOrSyncTimer(options) {
+      const opts = options || { silentChime: false };
       if (!activeTimer) {
         activeTimer = loadActiveTimerFromStorage();
       }
@@ -1793,11 +1773,10 @@
       const remainSec = Math.ceil((activeTimer.endAtMs - Date.now()) / 1000);
       if (remainSec <= 0) {
         const finished = activeTimer;
-        finishActiveTimer(finished);
+        finishActiveTimer(finished, opts);
         return;
       }
 
-      requestScreenWakeLock();
       const timerBoxEl = document.getElementById('timerBox');
       if (timerBoxEl) timerBoxEl.classList.add('active');
       setTimerButtonsDisabled(true);
@@ -1814,7 +1793,7 @@
           activeTimer = current;
           const curRemainSec = Math.ceil((current.endAtMs - Date.now()) / 1000);
           if (curRemainSec <= 0) {
-            finishActiveTimer(current);
+            finishActiveTimer(current, { silentChime: false });
           } else {
             updateCountdownDisplay(curRemainSec, current);
           }
@@ -1833,7 +1812,6 @@
         clearInterval(countdownInterval);
         countdownInterval = null;
       }
-      releaseScreenWakeLock();
 
       activeTimer = null;
       saveActiveTimerToStorage(null);
@@ -1861,7 +1839,7 @@
         return;
       }
 
-      restoreOrSyncTimer();
+      restoreOrSyncTimer({ silentChime: false });
       renderUI();
       syncFromCloudToday();
       if (titleBlinkInterval) {
@@ -1876,7 +1854,7 @@
     });
 
     window.addEventListener('pageshow', function () {
-      restoreOrSyncTimer();
+      restoreOrSyncTimer({ silentChime: false });
       renderUI();
       syncFromCloudToday();
     });
@@ -2362,10 +2340,10 @@
     }
 
     async function startStretchTimer(minutes, label) {
+      restoreOrSyncTimer({ silentChime: true });
       if (countdownInterval) clearInterval(countdownInterval);
       dismissCompletionAlert();
       unlockAudioOnUserTap();
-      requestScreenWakeLock();
 
       const totalSeconds = minutes * 60;
       const startedAtMs = Date.now();
@@ -2389,7 +2367,7 @@
         activeTimer = current;
         const remainSec = Math.ceil((current.endAtMs - Date.now()) / 1000);
         if (remainSec <= 0) {
-          finishActiveTimer(current);
+          finishActiveTimer(current, { silentChime: false });
         } else {
           updateCountdownDisplay(remainSec, current);
         }
@@ -2547,7 +2525,7 @@
     renderUI();
     syncFromCloudToday();
     initMqtt();
-    restoreOrSyncTimer();
+    restoreOrSyncTimer({ silentChime: false });
   </script>
 </body>
 </html>
